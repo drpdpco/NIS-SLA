@@ -8,7 +8,7 @@ Teachers allot three kinds of activity, each with a submission deadline:
 |---|---|---|
 | **Micro-project** | Group (formed by the teacher) | Summary, report link, GitHub repository, AI declaration. One submission per group, but each member is evaluated individually (see below). |
 | **Assignment** | Individual | Answer, optional report/GitHub link, AI declaration |
-| **Online course** (Infosys Springboard, NPTEL, …) | Individual | Course name, platform, completion date, certificate link and ID |
+| **Online course** (Skill India Digital, Alison, Infosys Springboard, NPTEL, …) | Individual | Course name, platform, completion date, certificate link and ID |
 
 - **Teachers** form the micro-project groups and allot a micro project from the list the admin uploads to each group. They allot activities to all students or groups, one batch, or selected students or groups. Then they evaluate submissions, give marks and feedback, or return work for revision.
 - **Students** see their activities and deadlines, use the built-in notes, labs and AI prompts, and submit by the deadline. Late submissions are accepted but marked *Late*.

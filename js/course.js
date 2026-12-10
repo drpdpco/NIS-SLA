@@ -41,12 +41,12 @@ const groupMpText = (g, len = 90) => !g ? 'Not in a group' : g.mp === 'custom' ?
 const KINDS = {
   microproject: {label: 'Micro-project', who: 'Group activity', code: 'MP', marks: 20, title: 'Micro-project', task: 'Submit your group\'s micro-project: the report, the program or demonstration, and your GitHub repository link. Each group works on the micro project allotted to it.'},
   assignment: {label: 'Assignment', who: 'Individual activity', code: 'A', marks: 15, title: '', task: ''},
-  course: {label: 'Online course', who: 'Individual activity', code: 'C', marks: 15, title: 'Online course related to Network and Information Security', task: 'Complete any course related to Network and Information Security on Infosys Springboard, NPTEL/SWAYAM or a similar platform. Submit the course name, platform, completion date and a link to your certificate.'}
+  course: {label: 'Online course', who: 'Individual activity', code: 'C', marks: 15, title: 'Online course related to Network and Information Security', task: 'Complete any course related to Network and Information Security on Skill India Digital, Alison, Infosys Springboard, NPTEL/SWAYAM or a similar platform. Submit the course name, platform, completion date and a link to your certificate.'}
 };
 const kindOf = a => a.kind || (a.group ? 'microproject' : a.taskId === 'courses' ? 'course' : 'assignment');
 const kindChip = a => `<span class="chip kind-${kindOf(a)}">${esc(KINDS[kindOf(a)].label)}</span>`;
 const AI_TOOLS = ['GitHub Copilot', 'ChatGPT', 'Claude', 'Google Gemini', 'Microsoft Copilot', 'Other AI tool'];
-const PLATFORMS = ['Infosys Springboard', 'NPTEL / SWAYAM', 'Cisco Networking Academy', 'Coursera', 'Other'];
+const PLATFORMS = ['Skill India Digital', 'Alison', 'Infosys Springboard', 'NPTEL / SWAYAM', 'Cisco Networking Academy', 'Coursera', 'Other'];
 const isoLocal = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const isLate = (a, s) => !!(s?.submittedAt && a.due && isoLocal(new Date(s.submittedAt)) > a.due);
 const aiText = s => !s ? '-' : s.aiNone ? 'No AI used' : (s.aiTools || []).length ? s.aiTools.join(', ') : '-';
