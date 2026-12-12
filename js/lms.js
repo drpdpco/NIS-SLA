@@ -345,6 +345,20 @@ async function studentHome(main) {
   </div>`;
 }
 
+/* online course choice: NIS-1..3 cards (platform from the course link) or another course with a platform */
+const platformOf = link => /skillindiadigital/i.test(link || '') ? 'Skill India Digital' : /alison/i.test(link || '') ? 'Alison' : /onlinecourses\.nptel|swayam/i.test(link || '') ? 'NPTEL / SWAYAM' : 'Online course';
+function courseChoice(S) {
+  const pick = $('input[name=cK6]:checked')?.value ?? null, c = S.courses.find(x => x.code === pick);
+  return {pick, k6course: c ? c.code : '', platform: c ? platformOf(c.link) : ($('input[name=cPlat]:checked')?.value || '')};
+}
+function wireCourseChoice(S, locked) {
+  const sync = () => { const pick = $('input[name=cK6]:checked')?.value, c = S.courses.find(x => x.code === pick);
+    $('#cPlatBox').hidden = !!c; const n = $('#cName');
+    if (c) { if (!locked) n.value = c.name || n.value; n.readOnly = locked || !!c.name; }   // the course name fills in from the college list
+    else { if (!locked && S.courses.some(x => x.name && x.name === n.value)) n.value = ''; n.readOnly = locked; } };
+  $$('input[name=cK6]').forEach(r => r.addEventListener('change', sync)); sync();
+}
+
 /* Student: one activity */
 async function workView(main, id) {
   loading(main, 'the activity'); await refreshGroups();
@@ -369,8 +383,9 @@ async function workView(main, id) {
       <label class="row small"><input type="checkbox" id="wAiNone" ${src.aiNone ? 'checked' : ''} ${dis}> I did not use any AI tool</label>
       <label class="f" id="wAiHow">How did you use AI? Which prompts, what it produced, and what you checked or changed yourself<textarea id="wAi" rows="3" ${ro} placeholder="e.g. Used GitHub Copilot to suggest the C function for rail fence encryption; tested it with 5 inputs and fixed the zig-zag index bug myself.">${v('aiLog')}</textarea></label></fieldset>`;
   const fields = K === 'course' ? `
-      <label class="f">Which course from your college's list (K-6)?<select id="cK6" ${dis}><option value="">Another course</option>${K6S.courses.map(c => `<option value="${esc(c.code)}"${src.k6course === c.code ? ' selected' : ''}>${esc(k6CourseLabel(c))}</option>`).join('')}</select>${K6S.courses.some(c => safeUrl(c.link)) ? `<span class="small muted">Course links: ${K6S.courses.filter(c => safeUrl(c.link)).map(c => `<a href="${esc(safeUrl(c.link))}" target="_blank" rel="noopener noreferrer">${esc(c.code)}</a>`).join(' · ')}</span>` : ''}</label>
-      <div class="grid2"><label class="f"><span class="req">Platform</span><select id="cPlat" ${dis}>${PLATFORMS.map(p => `<option${src.platform === p ? ' selected' : ''}>${esc(p)}</option>`).join('')}</select></label><label class="f"><span class="req">Course name</span><input type="text" id="cName" ${ro} value="${v('courseName')}" maxlength="200" placeholder="e.g. Introduction to Cyber Security"></label></div>
+      <div class="f"><span class="req">Choose your online course</span><div class="pickgrid" role="radiogroup">${K6S.courses.map(c => `<label class="pick"><input type="radio" name="cK6" value="${esc(c.code)}"${src.k6course === c.code ? ' checked' : ''} ${dis}><b>${esc(c.code)}</b><span class="small muted">${esc(c.name || platformOf(c.link))}</span>${safeUrl(c.link) ? `<a class="small" href="${esc(safeUrl(c.link))}" target="_blank" rel="noopener noreferrer">Open course ↗</a>` : ''}</label>`).join('')}<label class="pick"><input type="radio" name="cK6" value="other"${s && !src.k6course ? ' checked' : ''} ${dis}><b>Another course</b><span class="small muted">Any platform</span></label></div></div>
+      <div class="f" id="cPlatBox"><span class="req">Platform</span><div class="chipgroup" role="radiogroup">${PLATFORMS.map(p => `<label class="chippick"><input type="radio" name="cPlat" value="${esc(p)}"${(src.platform || PLATFORMS[0]) === p ? ' checked' : ''} ${dis}><span>${esc(p)}</span></label>`).join('')}</div></div>
+      <label class="f"><span class="req">Course name</span><input type="text" id="cName" ${ro} value="${v('courseName')}" maxlength="200" placeholder="e.g. Introduction to Cyber Security"></label>
       <div class="grid3"><label class="f"><span class="req">Completed on</span><input type="date" id="cDate" ${ro} value="${v('completedOn')}"></label><label class="f"><span class="req">Certificate link</span><input type="url" id="cUrl" ${ro} value="${v('certUrl')}" placeholder="https://"></label><label class="f">Certificate ID<input type="text" id="cId" ${ro} value="${v('certId')}" maxlength="80"></label></div>
       <label class="f">What did you learn? (optional)<textarea id="wAnswer" rows="4" ${ro}>${v('answer')}</textarea></label>`
     : `<label class="f"><span class="req">${K === 'microproject' ? 'Summary of your micro-project: aim, method, results' : 'Your answer'}</span><textarea id="wAnswer" rows="${K === 'microproject' ? 8 : 12}" ${ro} placeholder="Write in your own words. You can paste lab outputs such as ciphertexts, keys or PSNR values.">${v('answer')}</textarea></label>
@@ -395,8 +410,9 @@ async function workView(main, id) {
   const noneBox = $('#wAiNone'); const syncAi = () => { if (!noneBox) return; const any = $$('[data-ai]').some(c => c.checked); if (noneBox.checked && any) $$('[data-ai]').forEach(c => c.checked = false); $('#wAiHow').hidden = noneBox.checked; };
   if (noneBox && !locked) { noneBox.onchange = syncAi; $$('[data-ai]').forEach(c => c.addEventListener('change', () => { if (c.checked) noneBox.checked = false; syncAi(); })); }
   syncAi();
+  if (K === 'course') wireCourseChoice(K6S, locked);
   if (locked) return;
-  const collect = () => K === 'course' ? {k6course: $('#cK6') ? $('#cK6').value : '', platform: $('#cPlat').value, courseName: $('#cName').value.trim(), completedOn: $('#cDate').value, certUrl: $('#cUrl').value.trim(), certId: $('#cId').value.trim(), answer: $('#wAnswer').value.trim()}
+  const collect = () => K === 'course' ? {...courseChoice(K6S), courseName: $('#cName').value.trim(), completedOn: $('#cDate').value, certUrl: $('#cUrl').value.trim(), certId: $('#cId').value.trim(), answer: $('#wAnswer').value.trim()}
     : {answer: $('#wAnswer').value.trim(), link: $('#wLink').value.trim(), repo: $('#wRepo').value.trim(), aiTools: $$('[data-ai]').filter(c => c.checked).map(c => c.dataset.ai), aiNone: $('#wAiNone').checked, aiLog: $('#wAi').value.trim()};
   const f = $('#subForm'); let t;
   f.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { if (!f.isConnected) return; store.set(dkey, collect()); $('#wDraft').textContent = 'Draft saved in this browser.'; }, 600); });
@@ -404,6 +420,8 @@ async function workView(main, id) {
     e.preventDefault(); const err = $('#wErr'); err.hidden = true; const fail = m => { err.textContent = m; err.hidden = false; err.scrollIntoView({block: 'center'}); };
     const d = collect();
     if (K === 'course') {
+      if (d.pick === null) return fail('Choose your online course (NIS-1, NIS-2, NIS-3 or another course).');
+      delete d.pick;
       if (!d.courseName) return fail('Enter the course name.');
       if (!d.completedOn) return fail('Enter the date you completed the course.');
       if (!safeUrl(d.certUrl)) return fail('Add a link to your certificate starting with https:// (for example a Google Drive link set to "anyone with the link").');

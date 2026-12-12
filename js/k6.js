@@ -9,11 +9,11 @@ const K6_DEFAULTS = {
   year: '2026-27    (SUMMER-2027)', semester: 'Sixth', exam: 'Summer-2027',
   program: 'Computer Engg.', course: 'NIS - 316317', minMarks: 10, faculty: '',
   courses: [
-    {code: 'NIS-1', name: '', link: 'https://www.skillindiadigital.gov.in/courses/detail/0611da5e-3492-4b7b-b8ca-ace33a98720e'},
-    {code: 'NIS-2', name: '', link: 'https://www.skillindiadigital.gov.in/courses/detail/add1aab9-9e86-4721-a318-296d563fa291'},
-    {code: 'NIS-3', name: '', link: 'https://www.skillindiadigital.gov.in/courses/detail/add1aab9-9e86-4721-a318-296d563fa291'}]
+    {code: 'NIS-1', name: 'Introduction to Cryptography and Network Security', link: 'https://www.skillindiadigital.gov.in/courses/detail/0611da5e-3492-4b7b-b8ca-ace33a98720e'},
+    {code: 'NIS-2', name: 'Cyber and Information Security', link: 'https://www.skillindiadigital.gov.in/courses/detail/add1aab9-9e86-4721-a318-296d563fa291'},
+    {code: 'NIS-3', name: 'Cyber and Information Security', link: 'https://www.skillindiadigital.gov.in/courses/detail/add1aab9-9e86-4721-a318-296d563fa291'}]
 };
-const k6Settings = s => { const o = {...K6_DEFAULTS, ...(s || {})}; o.courses = K6_DEFAULTS.courses.map((c, i) => ({...c, ...((s?.courses || [])[i] || {})})); return o; };
+const k6Settings = s => { const o = {...K6_DEFAULTS, ...(s || {})}; o.courses = K6_DEFAULTS.courses.map((c, i) => { const x = (s?.courses || [])[i] || {}; return {...c, ...x, name: (x.name || '').trim() || c.name, link: (x.link || '').trim() || c.link}; }); return o; };
 const k6CourseLabel = c => c.code + (c.name ? ': ' + c.name : '');
 const normName = s => String(s || '').toUpperCase().replace(/[^A-Z ]+/g, ' ').split(/\s+/).filter(Boolean).sort().join(' ');
 const cellText = v => v == null ? '' : typeof v === 'object' ? (v.richText ? v.richText.map(t => t.text).join('') : v.text ?? v.result ?? '') : String(v);
