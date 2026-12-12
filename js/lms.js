@@ -10,7 +10,7 @@ const isStaff = u => u && (u.role === 'teacher' || u.role === 'admin');
 const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const byRoll = (a, b) => String(a.batch || '').localeCompare(String(b.batch || '')) || String(a.roll || '').localeCompare(String(b.roll || ''), undefined, {numeric: true}) || String(a.name || '').localeCompare(String(b.name || ''));
 const fmtDate = d => d ? new Date(d + 'T00:00:00').toLocaleDateString(undefined, {day: 'numeric', month: 'short', year: 'numeric'}) : 'No due date';
-const fmtTime = t => t ? new Date(t).toLocaleString(undefined, {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}) : '—';
+const fmtTime = t => t ? new Date(t).toLocaleString('en-IN', {day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true}) : '—';
 const safeUrl = u => /^https:\/\//i.test(String(u || '').trim()) ? String(u).trim() : '';
 const ERR = {
   'auth/invalid-credential': 'Email or password is incorrect.', 'auth/wrong-password': 'Email or password is incorrect.', 'auth/user-not-found': 'Email or password is incorrect.',
@@ -507,7 +507,7 @@ async function assignView(main) {
         <div class="small muted" id="asFileInfo"></div></div>
       <div class="stack" style="gap:6px"><span class="small" style="font-weight:600;color:var(--muted)">Course outcomes covered</span><div class="row">${Object.keys(CO).map(c => `<label class="row small" title="${esc(CO[c])}"><input type="checkbox" data-co="${c}"> ${c}</label>`).join('')}</div></div>
       <div class="grid3"><label class="f"><span class="req">Start: opens for students</span><input type="datetime-local" id="asOpen" value="${startDef}"></label><label class="f"><span class="req">End: submission deadline</span><input type="datetime-local" id="asDue" value="${endDef}"></label><label class="f"><span class="req">Maximum marks</span><input type="number" id="asMax" min="1" max="100" value="10"></label></div>
-      <p class="small muted" style="margin-top:-6px">Students cannot see the question or submit before the start. Submissions after the end are accepted and marked Late. <span id="asDueHint"></span></p>
+      <div class="indiv" id="asWhen" aria-live="polite"></div><span class="small muted" id="asDueHint"></span>
       <div class="stack" style="gap:8px"><span class="small" style="font-weight:600;color:var(--muted)">Allot to</span>
         <div class="row"><label class="row small"><input type="radio" name="asT" value="all" checked> <span id="asAllLbl"></span></label><label class="row small"><input type="radio" name="asT" value="batch"> <span id="asBatchLbl"></span></label><label class="row small"><input type="radio" name="asT" value="pick"> <span id="asPickLbl"></span></label></div>
         <div id="asBatchBox" hidden><label class="f">Batch<input type="text" id="asBatch" list="asBatches" placeholder="e.g. CO5I-A"><datalist id="asBatches">${batches.map(b => `<option value="${esc(b)}">`).join('')}</datalist></label></div>
@@ -516,6 +516,9 @@ async function assignView(main) {
       <div class="verdict bad" id="asErr" hidden></div>
       <div class="row"><button class="btn primary" type="submit" id="asBtn">Allot activity</button><a class="btn ghost" href="#home">Cancel</a></div>
     </form></div>`;
+  /* the chosen start and end in words, e.g. "Submit up to 21 Dec 2026, 10:30 am" */
+  const showWhen = () => { const w = readWindow($('#asOpen').value, $('#asDue').value); $('#asWhen').innerHTML = w.error ? `<span>${esc(w.error)}</span>` : `<span>Opens <b>${esc(fmtWhen(w.openAt))}</b></span><span>Submit up to <b>${esc(fmtWhen(w.dueAt))}</b></span><span>After that: marked <b>Late</b></span>`; };
+  ['#asOpen', '#asDue'].forEach(q => $(q).addEventListener('input', showWhen)); showWhen();
   let lastDefault = '';
   const setKind = k => {
     const prevKind = kind; kind = k; const K = KINDS[k], grp = k === 'microproject';
@@ -530,7 +533,7 @@ async function assignView(main) {
   };
   const syncT = () => { const v = $('[name=asT]:checked').value; $('#asBatchBox').hidden = v !== 'batch'; $('#asStuBox').hidden = !(v === 'pick' && kind !== 'microproject'); $('#asGrpBox').hidden = !(v === 'pick' && kind === 'microproject'); };
   const listItem = v => v && v.startsWith('cat:') ? LIST.find(i => i.id === v.slice(4)) : null;
-  const fill = v => { const c = listItem(v); if (!c) return; $('#asTitle').value = c.title; $('#asInst').value = c.description || c.title; $$('[data-co]').forEach(x => x.checked = (c.co || []).includes(x.dataset.co)); $('#asMax').value = c.marks || KINDS[c.kind]?.marks || 15; const hint = $('#asDueHint'), set = c.openAt || c.due; if (set || hint.textContent) { $('#asOpen').value = c.openAt ? toLocalInput(c.openAt) : startDef; $('#asDue').value = dueInput(c) || endDef; } hint.textContent = set ? 'Dates set by the admin; you can change them.' : ''; };
+  const fill = v => { const c = listItem(v); if (!c) return; $('#asTitle').value = c.title; $('#asInst').value = c.description || c.title; $$('[data-co]').forEach(x => x.checked = (c.co || []).includes(x.dataset.co)); $('#asMax').value = c.marks || KINDS[c.kind]?.marks || 15; const hint = $('#asDueHint'), set = c.openAt || c.due; if (set || hint.textContent) { $('#asOpen').value = c.openAt ? toLocalInput(c.openAt) : startDef; $('#asDue').value = dueInput(c) || endDef; } hint.textContent = set ? 'Dates set by the admin; you can change them.' : ''; showWhen(); };
   $$('[name=asKind]').forEach(r => r.onchange = () => setKind(r.value));
   $$('[name=asT]').forEach(r => r.onchange = syncT);
   $('#asMax').addEventListener('input', () => { $('#asMax').dataset.touched = '1'; });

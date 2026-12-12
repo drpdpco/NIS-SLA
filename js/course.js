@@ -55,7 +55,7 @@ const dueMs = a => a.dueAt ? a.dueAt + 59999 : a.due ? new Date(a.due + 'T23:59:
 const notOpen = a => (a.openAt || 0) > Date.now();
 const overdue = a => !!dueMs(a) && Date.now() > dueMs(a);
 const isLate = (a, s) => !!(s?.submittedAt && dueMs(a) && s.submittedAt > dueMs(a));
-const fmtWhen = t => new Date(t).toLocaleString(undefined, {day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit'});
+const fmtWhen = t => new Date(t).toLocaleString('en-IN', {day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true});
 const fmtDue = a => a.dueAt ? fmtWhen(a.dueAt) : fmtDate(a.due);
 /* values for <input type="datetime-local"> */
 const toLocalInput = t => { const d = new Date(t); return isoLocal(d) + 'T' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
