@@ -100,7 +100,9 @@ const Demo = {
     for (const k of Object.keys(this.d.submissions)) if (this.d.submissions[k].groupId === id) delete this.d.submissions[k];
     this.write();
   },
-  async listRemoved() { return Object.values(this.d.removed || {}).map(({saved, ...r}) => r).sort((a, b) => b.removedAt - a.removedAt); },
+  /* the block stays, so the person cannot sign in again; their details are erased and they leave the list */
+  async eraseRemoved(uid, by) { const r = this.d.removed?.[uid]; if (!r) return; this.d.removed[uid] = {uid, email: r.email, gone: true, removedAt: r.removedAt, removedBy: by}; this.write(); },
+  async listRemoved() { return Object.values(this.d.removed || {}).filter(r => !r.gone).map(({saved, ...r}) => r).sort((a, b) => b.removedAt - a.removedAt); },
   async restoreUser(uid) { const r = this.d.removed?.[uid]; if (!r) return; this.d.users[uid] = {...r.saved, role: 'student'}; delete this.d.removed[uid]; this.write(); },
   async listAssignments() { return Object.values(this.d.assignments).sort((a, b) => b.createdAt - a.createdAt); },
   async createAssignment(a) { const id = 'a' + rid(); this.d.assignments[id] = {...a, id}; this.write(); return id; },
@@ -177,7 +179,9 @@ const Fire = {
     return ref.id;
   },
   async deleteGroup(id) { const docs = await this.groupDocs(id); const b = this.fs.batch(); docs.forEach(d => b.delete(d.ref)); b.delete(this.fs.collection('groups').doc(id)); await b.commit(); },
-  async listRemoved() { const s = await this.fs.collection('removed').get(); return s.docs.map(d => ({uid: d.id, ...d.data()})).sort((a, b) => b.removedAt - a.removedAt); },
+  /* the entry itself must stay: deleting it would let the person sign in again (that is "Allow back") */
+  eraseRemoved(uid, by) { return this.fs.collection('removed').doc(uid).set({gone: true, removedAt: Date.now(), removedBy: by}); },
+  async listRemoved() { const s = await this.fs.collection('removed').get(); return s.docs.map(d => ({uid: d.id, ...d.data()})).filter(r => !r.gone).sort((a, b) => b.removedAt - a.removedAt); },
   restoreUser(uid) { return this.fs.collection('removed').doc(uid).delete(); },
   async listAssignments() { const s = await this.fs.collection('assignments').get(); return s.docs.map(d => ({id: d.id, ...d.data()})).sort((a, b) => b.createdAt - a.createdAt); },
   async createAssignment(a) { const r = await this.fs.collection('assignments').add(a); return r.id; },
@@ -768,8 +772,8 @@ async function usersView(main) {
       <span class="spacer" style="flex:1"></span><button class="btn" id="uRemoveSel" disabled>Remove selected</button></div>
     <div id="uConfirm" hidden></div>
     <div class="tw"><table class="t"><thead><tr><th><input type="checkbox" id="uAll" aria-label="Select all shown users"></th><th>Name</th><th>Email</th><th>Roll</th><th>Batch</th><th class="num">Submissions</th><th>Role</th><th></th></tr></thead><tbody>${shown.map(u => { const me = u.uid === ME.uid; return `<tr><td>${me ? '' : `<input type="checkbox" data-sel="${esc(u.uid)}" aria-label="Select ${esc(u.name || u.email || '')}">`}</td><td>${esc(u.name || '')}</td><td class="small">${esc(u.email || '')}</td><td class="mono">${esc(u.roll || '')}</td><td>${esc(u.batch || '')}</td><td class="num">${subCount(u.uid) || ''}</td><td>${me ? roleChip(u.role) + ' <span class="small muted">(you)</span>' : `<select data-role="${esc(u.uid)}" aria-label="Role for ${esc(u.name || '')}">${ROLES.map(r => `<option${r === u.role ? ' selected' : ''}>${r}</option>`).join('')}</select>`}</td><td>${me ? '' : `<button class="btn sm ghost" data-remove="${esc(u.uid)}">Remove</button>`}</td></tr>`; }).join('') || '<tr><td colspan="8" class="muted">No users match this filter.</td></tr>'}</tbody></table></div>
-    ${sec('Removed', 'Removed accounts', removed.length ? `<p class="small muted">These people are blocked from the app. Their profile, submissions and marks were deleted. ${API.mode === 'firebase' ? 'Their sign-in login still exists in Firebase; to delete it completely (and free the email address), open Firebase console → Authentication → Users and delete it there.' : ''}</p>
-      <div class="tw"><table class="t"><thead><tr><th>Name</th><th>Email</th><th>Roll</th><th>Batch</th><th>Removed</th><th></th></tr></thead><tbody>${removed.map(r => `<tr><td>${esc(r.name || '')}</td><td class="small">${esc(r.email || '')}</td><td class="mono">${esc(r.roll || '')}</td><td>${esc(r.batch || '')}</td><td class="small">${esc(fmtTime(r.removedAt))}</td><td><button class="btn sm" data-restore="${esc(r.uid)}">Allow back</button></td></tr>`).join('')}</tbody></table></div>`
+    ${sec('Removed', 'Removed accounts', removed.length ? `<p class="small muted">These people are blocked from the app. Their profile, submissions and marks were deleted. <b>Remove permanently</b> also erases their name and details from this list; they stay blocked and cannot be allowed back. ${API.mode === 'firebase' ? 'To let someone register again with the same email, first delete their login in Firebase console → Authentication → Users.' : ''}</p>
+      <div class="tw"><table class="t"><thead><tr><th>Name</th><th>Email</th><th>Roll</th><th>Batch</th><th>Removed</th><th></th></tr></thead><tbody>${removed.map(r => `<tr><td>${esc(r.name || '')}</td><td class="small">${esc(r.email || '')}</td><td class="mono">${esc(r.roll || '')}</td><td>${esc(r.batch || '')}</td><td class="small">${esc(fmtTime(r.removedAt))}</td><td><div class="row"><span class="btnpair"><button class="btn sm" data-restore="${esc(r.uid)}">Allow back</button><button class="btn sm del" data-erase="${esc(r.uid)}">Remove permanently</button></span></div></td></tr>`).join('')}</tbody></table></div>`
       : '<div class="empty">No removed accounts.</div>')}</div>`;
   const setF = (k, v) => { f[k] = v; store.set('usersFilter', f); route(); };
   $('#ufRole').onchange = e => setF('role', e.target.value); $('#ufBatch').onchange = e => setF('batch', e.target.value);
@@ -781,7 +785,7 @@ async function usersView(main) {
     const box = $('#uConfirm'); box.hidden = false;
     box.innerHTML = `<div class="feedback ret"><b>Remove ${n === 1 ? esc(list[0].name || list[0].email) : n + ' accounts'}?</b>
       <span>${n === 1 ? '' : esc(list.slice(0, 6).map(u => u.name || u.email).join(', ')) + (n > 6 ? ' and ' + (n - 6) + ' more. ' : '. ')}This deletes ${n === 1 ? 'their' : 'their'} profile${n === 1 ? '' : 's'} and ${ns} submission${ns === 1 ? '' : 's'} with marks, and blocks ${n === 1 ? 'the account' : 'these accounts'} from the app. Submissions and marks cannot be recovered, so export the marks register first if you need it.</span>
-      <div class="row"><button class="btn primary" id="uDoRemove">Remove permanently</button><button class="btn" id="uCancel">Cancel</button><span class="small muted" id="uProg"></span></div></div>`;
+      <div class="row"><button class="btn primary" id="uDoRemove">Remove ${n === 1 ? 'account' : n + ' accounts'}</button><button class="btn" id="uCancel">Cancel</button><span class="small muted" id="uProg"></span></div></div>`;
     box.scrollIntoView({behavior: 'smooth', block: 'center'});
     $('#uCancel').onclick = () => { box.hidden = true; };
     $('#uDoRemove').onclick = async () => {
@@ -792,6 +796,7 @@ async function usersView(main) {
   };
   $('#uRemoveSel').onclick = () => confirmRemove([...sel]);
   $$('[data-remove]').forEach(b => b.onclick = () => confirmRemove([b.dataset.remove]));
+  $$('[data-erase]').forEach(b => twoStep(b, 'Confirm: cannot be undone', async () => { const y = scrollY; await API.eraseRemoved(b.dataset.erase, ME.uid); toast('Removed permanently. The account stays blocked.'); await usersView(main); scrollTo(0, y); }));
   $$('[data-restore]').forEach(b => b.onclick = async () => { b.disabled = true; try { await API.restoreUser(b.dataset.restore); toast(API.mode === 'firebase' ? 'Allowed back. They will set up their profile again at their next sign-in.' : 'Account restored as a student.'); route(); } catch (e) { toast(errMsg(e)); b.disabled = false; } });
   $$('[data-role]').forEach(s => s.onchange = async () => { s.disabled = true; try { await API.updateUser(s.dataset.role, {role: s.value}); toast('Role updated to ' + s.value + '.'); } catch (e) { toast(errMsg(e)); route(); } s.disabled = false; });
 }
