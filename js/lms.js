@@ -10,12 +10,14 @@ const isStaff = u => u && (u.role === 'teacher' || u.role === 'admin');
 /* batch: chosen from this list, or typed under Other */
 const BATCHES = ['Batch-A', 'Batch-B', 'Batch-C'];
 const batchText = b => /^batch/i.test(b || '') ? b : 'Batch ' + b;
-const batchField = (id, value = '') => {
+const batchField = (id, value = '', must = true) => {
   const v = (value || '').trim(), known = BATCHES.find(b => b.toLowerCase() === v.toLowerCase()), other = !!v && !known;
-  return `<div class="grid2"><label class="f">Batch<select id="${id}Batch" data-batchsel="${id}"><option value="">Choose your batch…</option>${BATCHES.map(b => `<option${b === known ? ' selected' : ''}>${b}</option>`).join('')}<option value="other"${other ? ' selected' : ''}>Other</option></select></label><label class="f" id="${id}BatchOther"${other ? '' : ' hidden'}>Batch name<input type="text" maxlength="30" value="${other ? esc(v) : ''}"></label></div>`;
+  return `<div class="grid2"><label class="f"><span${must ? ' class="req"' : ''}>Batch</span><select id="${id}Batch" data-batchsel="${id}"><option value="">Choose batch</option>${BATCHES.map(b => `<option${b === known ? ' selected' : ''}>${b}</option>`).join('')}<option value="other"${other ? ' selected' : ''}>Other</option></select></label><label class="f" id="${id}BatchOther"${other ? '' : ' hidden'}>Batch name<input type="text" maxlength="30" value="${other ? esc(v) : ''}"></label></div>`;
 };
 /* the chosen batch; null when Other is chosen but nothing is typed */
 const batchValue = id => { const v = $('#' + id + 'Batch').value; if (v !== 'other') return v; const t = $('#' + id + 'BatchOther input').value.trim(); return t ? BATCHES.find(b => b.toLowerCase() === t.toLowerCase()) || t : null; };
+/* students must give all three; returns the message for the first one missing */
+const missingDetail = p => !p.roll ? 'Enter your roll number.' : !p.enrol ? 'Enter your enrolment number.' : p.batch === null ? 'Type your batch name.' : !p.batch ? 'Choose your batch.' : '';
 document.addEventListener('change', e => { const id = e.target.dataset?.batchsel; if (!id) return; const o = $('#' + id + 'BatchOther'); o.hidden = e.target.value !== 'other'; if (!o.hidden) o.querySelector('input').focus(); });
 const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const byRoll = (a, b) => String(a.batch || '').localeCompare(String(b.batch || '')) || String(a.roll || '').localeCompare(String(b.roll || ''), undefined, {numeric: true}) || String(a.name || '').localeCompare(String(b.name || ''));
@@ -813,12 +815,13 @@ async function usersView(main) {
 
 /* Profile */
 async function profileView(main) {
+  const must = !isStaff(ME), star = must ? ' class="req"' : '';
   main.innerHTML = `<div class="wrap"><header class="vhead"><div class="eyebrow"><span>Account</span>${roleChip(ME.role)}</div><h1>My profile</h1><p class="lede">${esc(ME.email || '')}</p></header>
     <form class="card stack" id="pfEdit" novalidate><label class="f">Full name<input type="text" id="peName" value="${esc(ME.name || '')}"></label>
-    <div class="grid2"><label class="f">Roll number<input type="text" id="peRoll" maxlength="20" value="${esc(ME.roll || '')}"></label><label class="f">Enrolment No.<input type="text" id="peEnrol" inputmode="numeric" maxlength="20" value="${esc(ME.enrol || '')}"></label></div>
-    ${batchField('pe', ME.batch)}
+    <div class="grid2"><label class="f"><span${star}>Roll number</span><input type="text" id="peRoll" maxlength="20" value="${esc(ME.roll || '')}"></label><label class="f"><span${star}>Enrolment No.</span><input type="text" id="peEnrol" inputmode="numeric" maxlength="20" value="${esc(ME.enrol || '')}"></label></div>
+    ${batchField('pe', ME.batch, must)}
     <div class="row"><button class="btn primary" type="submit">Save</button><button class="btn" type="button" data-signout>Sign out</button></div></form></div>`;
-  $('#pfEdit').addEventListener('submit', async e => { e.preventDefault(); const p = {name: $('#peName').value.trim(), roll: $('#peRoll').value.trim(), enrol: $('#peEnrol').value.trim(), batch: batchValue('pe')}; if (!p.name) return toast('Enter your name.'); if (p.batch === null) return toast('Type your batch name.'); try { await API.updateUser(ME.uid, p); Object.assign(ME, p); paintUser(); toast('Profile saved.'); } catch (er) { toast(errMsg(er)); } });
+  $('#pfEdit').addEventListener('submit', async e => { e.preventDefault(); const p = {name: $('#peName').value.trim(), roll: $('#peRoll').value.trim(), enrol: $('#peEnrol').value.trim(), batch: batchValue('pe')}; if (!p.name) return toast('Enter your name.'); const miss = must ? missingDetail(p) : p.batch === null ? 'Type your batch name.' : ''; if (miss) return toast(miss); try { await API.updateUser(ME.uid, p); Object.assign(ME, p); paintUser(); toast('Profile saved.'); } catch (er) { toast(errMsg(er)); } });
 }
 
 /* ---------- navigation ---------- */
@@ -918,14 +921,14 @@ $('#signinForm').addEventListener('submit', async e => {
 });
 $('#signupForm').addEventListener('submit', async e => {
   e.preventDefault(); const data = {name: $('#upName').value.trim(), email: $('#upEmail').value.trim(), password: $('#upPw').value, roll: $('#upRoll').value.trim(), enrol: $('#upEnrol').value.trim(), batch: batchValue('up')};
-  if (!data.name) return authErr({message: 'Enter your full name.'}); if (!data.email) return authErr({code: 'auth/invalid-email'}); if (data.password.length < 6) return authErr({code: 'auth/weak-password'}); if (data.batch === null) return authErr({message: 'Type your batch name.'});
+  if (!data.name) return authErr({message: 'Enter your full name.'}); if (!data.email) return authErr({code: 'auth/invalid-email'}); if (data.password.length < 6) return authErr({code: 'auth/weak-password'}); const miss = missingDetail(data); if (miss) return authErr({message: miss});
   const b = $('#upBtn'); b.disabled = true; b.textContent = 'Creating account…';
   try { await API.signUp(data); } catch (er) { authErr(er); } finally { b.disabled = false; b.textContent = 'Create account'; }
 });
 $('#profileForm').addEventListener('submit', async e => {
   e.preventDefault(); const name = $('#pfName').value.trim(); if (!name) return authErr({message: 'Enter your full name.'});
-  const batch = batchValue('pf'); if (batch === null) return authErr({message: 'Type your batch name.'});
-  try { await API.completeProfile({name, roll: $('#pfRoll').value.trim(), enrol: $('#pfEnrol').value.trim(), batch}); } catch (er) { authErr(er); }
+  const data = {name, roll: $('#pfRoll').value.trim(), enrol: $('#pfEnrol').value.trim(), batch: batchValue('pf')}, miss = missingDetail(data); if (miss) return authErr({message: miss});
+  try { await API.completeProfile(data); } catch (er) { authErr(er); }
 });
 $('#forgotBtn').onclick = async () => {
   const email = $('#inEmail').value.trim(); if (!email) return authErr({message: 'Type your email above first, then choose Forgot password.'});
