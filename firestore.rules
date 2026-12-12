@@ -15,6 +15,8 @@ service cloud.firestore {
     function isStaff() { return hasProfile() && profile().role in ['teacher', 'admin']; }
     function groupDoc(gid) { return get(/databases/$(database)/documents/groups/$(gid)).data; }
     function inGroup(gid) { return hasProfile() && gid is string && gid != '' && exists(/databases/$(database)/documents/groups/$(gid)) && request.auth.uid in groupDoc(gid).members; }
+    function opened(aid) { return get(/databases/$(database)/documents/assignments/$(aid)).data.get('openAt', 0) <= request.time.toMillis(); }
+    function serverTimed() { return request.resource.data.serverAt == request.time; }
     function noGrades() { return !('marks' in request.resource.data) && !('feedback' in request.resource.data) && !('memberMarks' in request.resource.data); }
     function sameGrades() { return request.resource.data.get('marks', null) == resource.data.get('marks', null) && request.resource.data.get('feedback', null) == resource.data.get('feedback', null) && request.resource.data.get('memberMarks', null) == resource.data.get('memberMarks', null); }
 
@@ -82,11 +84,14 @@ service cloud.firestore {
 
     // Submissions. Assignments and courses: id = <assignmentId>_<studentUid>, written by that student.
     // Micro-project: id = <assignmentId>_<groupId>, written by any member of the group.
-    // Students never set marks or feedback, and cannot change work once it is graded.
+    // Students submit only after the activity's start (openAt), cannot set marks or feedback, and can change
+    // submitted work only after the teacher returns it. serverAt (server clock) decides whether it is late.
     match /submissions/{id} {
       allow read: if signedIn() && (resource.data.studentId == request.auth.uid || request.auth.uid in resource.data.members || isStaff());
       allow create: if hasProfile()
         && exists(/databases/$(database)/documents/assignments/$(request.resource.data.assignmentId))
+        && opened(request.resource.data.assignmentId)
+        && serverTimed()
         && request.resource.data.status == 'submitted'
         && noGrades()
         && ((request.resource.data.get('groupId', '') == ''
@@ -102,6 +107,7 @@ service cloud.firestore {
             && resource.data.status == 'returned'   // students resubmit only after the teacher returns the work
             && request.resource.data.assignmentId == resource.data.assignmentId
             && request.resource.data.status == 'submitted'
+            && serverTimed()
             && sameGrades()
             && ((resource.data.get('groupId', '') == ''
                   && resource.data.studentId == request.auth.uid
