@@ -3,14 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>NIS Lab Companion</title>
+<title>NIS-SLA</title>
 <meta name="description" content="Network and Information Security self-learning (SLA) app: teachers assign tasks, students submit them, with working crypto labs and AI-assisted prompts.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='13' width='26' height='16' rx='3' fill='%230E6B78'/%3E%3Cpath d='M9 13V10a7 7 0 0 1 14 0v3' fill='none' stroke='%230E6B78' stroke-width='3'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="css/app.css?v=202612100951">
-<link rel="stylesheet" href="css/lms.css?v=202612100951">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="css/app.css?v=202612121035">
+<link rel="stylesheet" href="css/lms.css?v=202612121035">
+<link rel="stylesheet" href="css/theme.css?v=202612121035">
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)} body{margin:0} img{max-width:100%}</style>
 </head>
 <body>
@@ -21,7 +22,7 @@
   <div class="authcard">
     <div class="authbrand">
       <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="13" width="26" height="16" rx="3" fill="var(--accent)"/><path d="M9 13V10a7 7 0 0 1 14 0v3" fill="none" stroke="var(--accent)" stroke-width="3"/><circle cx="16" cy="20" r="2.6" fill="var(--on-accent)"/><rect x="14.8" y="21" width="2.4" height="5" rx="1" fill="var(--on-accent)"/></svg>
-      <div><b>NIS Lab Companion</b><span id="instName">Network &amp; Information Security · SLA</span></div>
+      <div><b>NIS-SLA</b><span id="instName">Network &amp; Information Security · Self Learning Assessment</span></div>
     </div>
     <div class="demo-banner" id="demoBanner" hidden>
       <b>Demo mode.</b> Firebase is not configured yet, so accounts and submissions are stored only in this browser. Try a sample account (password <span class="mono">demo1234</span>):
@@ -60,7 +61,7 @@
   <button class="btn sm menu-btn" id="menuBtn" aria-label="Open the menu" aria-expanded="false">Menu</button>
   <a class="brand" href="#home">
     <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="13" width="26" height="16" rx="3" fill="var(--accent)"/><path d="M9 13V10a7 7 0 0 1 14 0v3" fill="none" stroke="var(--accent)" stroke-width="3"/><circle cx="16" cy="20" r="2.6" fill="var(--on-accent)"/><rect x="14.8" y="21" width="2.4" height="5" rx="1" fill="var(--on-accent)"/></svg>
-    <span class="stack" style="gap:0"><b>NIS Lab Companion</b><small id="topSub">Network &amp; Information Security · Self-learning (SLA)</small></span>
+    <span class="stack" style="gap:0"><b>NIS-SLA</b><small id="topSub">Network &amp; Information Security · Self-learning (SLA)</small></span>
   </a>
   <span class="spacer"></span>
   <a class="who" href="#profile" id="who"></a>
@@ -83,15 +84,15 @@
 </aside>
 <div class="toast" id="toast" hidden></div>
 
-<script src="firebase-config.js?v=202612100951"></script>
+<script src="firebase-config.js?v=202612121035"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
-<script src="js/labs.js?v=202612100951"></script>
-<script src="js/course.js?v=202612100951"></script>
-<script src="js/k6.js?v=202612100951"></script>
-<script src="js/lms.js?v=202612100951"></script>
+<script src="js/labs.js?v=202612121035"></script>
+<script src="js/course.js?v=202612121035"></script>
+<script src="js/k6.js?v=202612121035"></script>
+<script src="js/lms.js?v=202612121035"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-/* NIS Lab Companion: MSBTE Format K-6 (Self Learning Assessment marks), for teachers and the admin.
+/* NIS-SLA: MSBTE Format K-6 (Self Learning Assessment marks), for teachers and the admin.
    Marks come from the marksheet: micro-project /20, common assignments /15, any one course /15,
    total /50 and SLA marks /25. Generated as a PDF (print or download) and as an Excel file. */
 
@@ -54,7 +54,7 @@ async function k6View(main) {
     main.innerHTML = `<div class="wrap">
       <header class="vhead"><div class="eyebrow"><a href="#students">Students and marksheets</a><span>›</span><span>Format K-6</span></div>
         <h1>Format K-6: SLA marks</h1>
-        <p class="lede">The MSBTE K-6 sheet for ${fb ? 'batch ' + esc(fb) : 'all students'}: micro-project (${SCHEME.microproject}), common assignments (${SCHEME.assignment}), any one course (${SCHEME.course}), total ${SCHEME_TOTAL} and SLA marks out of ${FINAL_OUT_OF}, taken from the marksheets. Generate it when all activities are evaluated.</p>
+        <p class="lede hint">The MSBTE K-6 sheet for ${fb ? 'batch ' + esc(fb) : 'all students'}: micro-project (${SCHEME.microproject}), common assignments (${SCHEME.assignment}), any one course (${SCHEME.course}), total ${SCHEME_TOTAL} and SLA marks out of ${FINAL_OUT_OF}, taken from the marksheets. Generate it when all activities are evaluated.</p>
         <div class="row"><label class="f" style="flex-direction:row;align-items:center;gap:8px">Batch<select id="k6Batch"><option value="">All batches</option>${batches.map(b => `<option${b === fb ? ' selected' : ''}>${esc(b)}</option>`).join('')}</select></label></div>
         ${rows.length ? (pend ? `<div class="verdict bad">${pend} evaluation${pend === 1 ? ' is' : 's are'} still pending for these students (allotted work not yet submitted or not yet marked). You can generate the K-6 now, but it is marked <b>PROVISIONAL</b> until every activity is evaluated.</div>` : `<div class="verdict ok">All activities of these ${rows.length} students are evaluated. The K-6 is final.</div>`) : ''}
         ${noEnrol ? `<div class="verdict idle">${noEnrol} student${noEnrol === 1 ? ' has' : 's have'} no enrolment number yet. Type them below, or fill them from your K-6 Excel file.</div>` : ''}
@@ -65,7 +65,7 @@ async function k6View(main) {
           <td>${esc(r.name)}${r.name !== r.u.name ? `<br><span class="small muted">In the app: ${esc(r.u.name || '')}</span>` : ''}</td><td class="num">${n2(r.mp)}</td><td class="num">${n2(r.asg)}</td>
           <td class="small">${r.hasCourse ? `<b>${n2(r.crs)}</b> in <select data-k6="course" data-uid="${esc(r.u.uid)}" aria-label="${esc('Course column for ' + r.name)}"><option value="">Choose…</option>${S.courses.map(c => `<option value="${esc(c.code)}"${r.code === c.code ? ' selected' : ''}>${esc(k6CourseLabel(c))}</option>`).join('')}</select>` : '<span class="muted">No course allotted</span>'}</td>
           <td class="num">${n2(r.total)}</td><td class="num"><b>${n2(r.final)}</b>${r.final < +S.minMarks ? ' <span class="chip bad">Below ' + esc(String(S.minMarks)) + '</span>' : ''}</td><td>${r.pending ? `<span class="chip bad">${r.pending} pending</span>` : '<span class="chip ok">Complete</span>'}</td></tr>`).join('')}</tbody></table></div>
-        <p class="small muted">Enrolment and seat numbers are saved as you type. Marks come from the marksheets; to change a mark, evaluate the activity again.</p>` : '<div class="empty">No students in this batch.</div>')}
+        <p class="small muted hint">Enrolment and seat numbers are saved as you type. Marks come from the marksheets; to change a mark, evaluate the activity again.</p>` : '<div class="empty">No students in this batch.</div>')}
       ${sec('Import', 'Fill enrolment and seat numbers from Excel', `<div class="card stack"><p class="small">Choose your K-6 Excel file (or any sheet with the columns Roll no, Enrolment No, Exam Seat No and Name of the student). Each row is matched to a registered student by name, or by roll number when the names are close. The official name from the file is used on the K-6.</p>
         <label class="f">Excel file (.xlsx)<input type="file" id="k6File" accept=".xlsx"></label><div id="k6ImpOut" class="small"></div></div>`)}
       ${sec('Sheet details', 'Heading and course list of the K-6', `<form class="card stack" id="k6Form" novalidate>
@@ -164,7 +164,7 @@ async function k6PDF(mode, S, rows, batch, pend) {
     if (S.faculty) T(S.faculty, 75, y - 2, 10, false);
     doc.line(40, y, 110, y); T('Name & Sign of Faculty', 75, y + 5, 10.5, true);
     doc.line(W - 70, y, W - 20, y); T('IMC', W - 45, y + 5, 10.5, true);
-    const pages = doc.getNumberOfPages(); for (let p = 1; p <= pages; p++) { doc.setPage(p); doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(120); doc.text(PDFX(`Generated ${new Date().toLocaleString()} by ${ME.name || ME.email} · NIS Lab Companion`), 10, H - 5); doc.text(`Page ${p} of ${pages}`, W - 10, H - 5, {align: 'right'}); doc.setTextColor(20); }
+    const pages = doc.getNumberOfPages(); for (let p = 1; p <= pages; p++) { doc.setPage(p); doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(120); doc.text(PDFX(`Generated ${new Date().toLocaleString()} by ${ME.name || ME.email} · NIS-SLA`), 10, H - 5); doc.text(`Page ${p} of ${pages}`, W - 10, H - 5, {align: 'right'}); doc.setTextColor(20); }
     const fname = ('NIS-K6' + (batch ? '-' + batch : '') + (pend ? '-provisional' : '')).replace(/[^\w.-]+/g, '-') + '.pdf';
     if (mode === 'print') { doc.autoPrint(); const url = doc.output('bloburl'); if (w && !w.closed) w.location.href = url; else if (!window.open(url, '_blank')) { toast('Your browser blocked the print tab, so the PDF was downloaded instead. Open it and print.'); await saveFile(fname, doc.output('blob')); } }
     else await saveFile(fname, doc.output('blob'));
@@ -180,7 +180,7 @@ const loadExcelJS = () => exceljsP || (exceljsP = new Promise((res, rej) => {
   document.head.appendChild(s);
 }));
 async function k6Excel(S, rows, batch, pend) {
-  const ExcelJS = await loadExcelJS(); const wb = new ExcelJS.Workbook(); wb.creator = 'NIS Lab Companion';
+  const ExcelJS = await loadExcelJS(); const wb = new ExcelJS.Workbook(); wb.creator = 'NIS-SLA';
   const ws = wb.addWorksheet('K-6', {pageSetup: {paperSize: 9, orientation: 'landscape', horizontalCentered: true, fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '8:10', margins: {left: 0.3, right: 0.25, top: 0.5, bottom: 0.5, header: 0, footer: 0}}});
   [5.9, 13.5, 11, 35.4, 10.6, 13.3, 9.9, 8.4, 8.4, 9.4, 12, 12.7].forEach((w, i) => { ws.getColumn(i + 1).width = w; });
   const TNR = (size, bold = true, extra = {}) => ({name: 'Times New Roman', size, bold, ...extra});

@@ -1,4 +1,4 @@
-/* NIS Lab Companion settings.
+/* NIS-SLA settings.
    While apiKey starts with "PASTE", the app runs in DEMO MODE: sample accounts,
    and all data stays in the visitor's own browser.
    Fill these in (see README.md) to give teachers and students shared, real logins. */

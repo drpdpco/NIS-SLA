@@ -1,4 +1,4 @@
-# NIS Lab Companion
+# NIS-SLA
 
 A web app for the **Network and Information Security** course (self-learning assessment, SLA).
 
@@ -61,18 +61,18 @@ or `python -m http.server 8000`. Then open the address it prints. Opening `index
 
 ## Publish on GitHub Pages
 
-1. Create a new repository on GitHub (e.g. `nis-lab-companion`) and upload all files in this folder, keeping the `css/` and `js/` folders.
+1. Create a new repository on GitHub (e.g. `NIS-SLA`) and upload all files in this folder, keeping the `css/` and `js/` folders.
    With Git:
    ```
    git init
    git add .
-   git commit -m "NIS Lab Companion"
+   git commit -m "NIS-SLA"
    git branch -M main
-   git remote add origin https://github.com/YOUR-USERNAME/nis-lab-companion.git
+   git remote add origin https://github.com/YOUR-USERNAME/NIS-SLA.git
    git push -u origin main
    ```
 2. In the repository: **Settings → Pages → Build and deployment → Source: Deploy from a branch → Branch: `main` / `(root)` → Save.**
-3. After about a minute the site is live at `https://YOUR-USERNAME.github.io/nis-lab-companion/`.
+3. After about a minute the site is live at `https://YOUR-USERNAME.github.io/NIS-SLA/`.
 
 ## Files
 
