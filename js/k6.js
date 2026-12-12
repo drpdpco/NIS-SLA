@@ -11,9 +11,12 @@ const K6_DEFAULTS = {
   courses: [
     {code: 'NIS-1', name: 'Introduction to Cryptography and Network Security', link: 'https://www.skillindiadigital.gov.in/courses/detail/0611da5e-3492-4b7b-b8ca-ace33a98720e'},
     {code: 'NIS-2', name: 'Cyber and Information Security', link: 'https://www.skillindiadigital.gov.in/courses/detail/add1aab9-9e86-4721-a318-296d563fa291'},
-    {code: 'NIS-3', name: 'Cyber and Information Security', link: 'https://www.skillindiadigital.gov.in/courses/detail/add1aab9-9e86-4721-a318-296d563fa291'}]
+    {code: 'NIS-3', name: 'Cryptography : Pseudo-Random Generators and Block Ciphers', link: 'https://alison.com/course/cryptography-pseudo-random-generators-and-block-ciphers'}]
 };
-const k6Settings = s => { const o = {...K6_DEFAULTS, ...(s || {})}; o.courses = K6_DEFAULTS.courses.map((c, i) => { const x = (s?.courses || [])[i] || {}; return {...c, ...x, name: (x.name || '').trim() || c.name, link: (x.link || '').trim() || c.link}; }); return o; };
+/* earlier versions pointed NIS-3 at NIS-2's course; ignore that if it was saved in the sheet details */
+const K6_STALE = {'NIS-3': {link: K6_DEFAULTS.courses[1].link, name: K6_DEFAULTS.courses[1].name}};
+const k6Settings = s => { const o = {...K6_DEFAULTS, ...(s || {})}; o.courses = K6_DEFAULTS.courses.map((c, i) => { const x = {...((s?.courses || [])[i] || {})}, old = K6_STALE[c.code];
+    if (old) { if (x.link === old.link) x.link = ''; if (x.name === old.name) x.name = ''; } return {...c, ...x, name: (x.name || '').trim() || c.name, link: (x.link || '').trim() || c.link}; }); return o; };
 const k6CourseLabel = c => c.code + (c.name ? ': ' + c.name : '');
 const normName = s => String(s || '').toUpperCase().replace(/[^A-Z ]+/g, ' ').split(/\s+/).filter(Boolean).sort().join(' ');
 const cellText = v => v == null ? '' : typeof v === 'object' ? (v.richText ? v.richText.map(t => t.text).join('') : v.text ?? v.result ?? '') : String(v);
