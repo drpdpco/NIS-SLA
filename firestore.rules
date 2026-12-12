@@ -99,7 +99,7 @@ service cloud.firestore {
               && !('studentId' in request.resource.data)));
       allow update: if isStaff()
         || (hasProfile()
-            && resource.data.status != 'graded'
+            && resource.data.status == 'returned'   // students resubmit only after the teacher returns the work
             && request.resource.data.assignmentId == resource.data.assignmentId
             && request.resource.data.status == 'submitted'
             && sameGrades()

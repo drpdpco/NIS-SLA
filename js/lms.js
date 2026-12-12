@@ -254,7 +254,7 @@ const canOpen = id => false;
 const lockedHtml = () => `<div class="wrap"><header class="vhead"><div class="eyebrow"><span>Not available</span></div><h1>This page is not available</h1><p class="lede">${isStaff(ME) ? 'Assignments and micro projects come only from the list the admin uploads.' : 'Everything allotted to you by your teacher is under My activities.'}</p><div class="row"><a class="btn primary" href="#home">${isStaff(ME) ? 'Go to the dashboard' : 'Go to my activities'}</a></div></header></div>`;
 function subState(a, s, uid = ME?.uid) {
   if (s?.status === 'graded') { const m = uid ? marksOf(a, s, uid) : null; return {k: 'graded', label: m === null ? 'Evaluated' : `Evaluated ${m}/${a.maxMarks}`, chip: 'ok'}; }
-  if (s?.status === 'returned') return {k: 'returned', label: 'Returned for revision', chip: 'bad'};
+  if (s?.status === 'returned') return {k: 'returned', label: 'Returned: resubmit', chip: 'bad'};
   if (s?.status === 'submitted') return {k: 'submitted', label: 'Submitted', chip: 'key'};
   if (a.due && a.due < today()) return {k: 'late', label: 'Deadline passed', chip: 'bad'};
   return {k: 'todo', label: 'Not submitted', chip: ''};
@@ -340,7 +340,7 @@ async function studentHome(main) {
     <header class="vhead"><h1>Hello, ${esc((ME.name || 'student').split(' ')[0])}</h1>${ME.batch ? '' : '<p class="lede">Add your batch in <a href="#profile">My profile</a> so batch activities reach you.</p>'}</header>
     <div class="stats"><div class="stat"><b>${st.filter(x => ['todo', 'returned'].includes(x.st.k)).length}</b><span>To submit</span></div>${late ? `<div class="stat warn"><b>${late}</b><span>Deadline passed</span></div>` : ''}<div class="stat"><b>${st.filter(x => x.st.k === 'submitted').length}</b><span>Awaiting marks</span></div><a class="stat statlink" href="#marksheet"><b>${C.final}<small>/${FINAL_OUT_OF}</small></b><span>My marks ›</span></a></div>
     ${g ? `<a class="card strip" href="#mygroup"><span class="small muted">My group</span><b>${esc(g.name)}</b><span class="small muted strip-mp">${esc(groupMpText(g, 70))}</span><span class="go">›</span></a>` : ''}
-    ${sec('', 'My activities', st.length ? `<div class="tasklist">${st.map(({a, s, st}) => `<div class="taskrow s-${st.k}"><div><h3>${esc(actTitle(a, g))}</h3><div class="meta">${kindChip(a)}${a.group ? '<span>Group work · individual marks ·</span>' : ''}<span>Due ${esc(fmtDate(a.due))}${['todo', 'returned'].includes(st.k) ? ' · ' + daysLeft(a.due) : ''}</span>${(a.attachments || []).length + (a.links || []).length ? `<span>· ${(a.attachments || []).length + (a.links || []).length} file${(a.attachments || []).length + (a.links || []).length === 1 ? '' : 's'}</span>` : ''}${isLate(a, s) ? '<span class="chip bad">Late</span>' : ''}</div></div><div class="row"><span class="chip ${st.chip}">${esc(st.label)}</span><a class="btn ${['todo', 'late', 'returned'].includes(st.k) ? 'primary' : ''}" href="#work-${esc(a.id)}">${['todo', 'late'].includes(st.k) ? 'Submit' : st.k === 'returned' ? 'Revise' : 'View'}</a></div></div>`).join('')}</div>`
+    ${sec('', 'My activities', st.length ? `<div class="tasklist">${st.map(({a, s, st}) => `<div class="taskrow s-${st.k}"><div><h3>${esc(actTitle(a, g))}</h3><div class="meta">${kindChip(a)}${a.group ? '<span>Group work · individual marks ·</span>' : ''}<span>Due ${esc(fmtDate(a.due))}${['todo', 'returned'].includes(st.k) ? ' · ' + daysLeft(a.due) : ''}</span>${(a.attachments || []).length + (a.links || []).length ? `<span>· ${(a.attachments || []).length + (a.links || []).length} file${(a.attachments || []).length + (a.links || []).length === 1 ? '' : 's'}</span>` : ''}${isLate(a, s) ? '<span class="chip bad">Late</span>' : ''}</div></div><div class="row"><span class="chip ${st.chip}">${esc(st.label)}</span><a class="btn ${['todo', 'late', 'returned'].includes(st.k) ? 'primary' : ''}" href="#work-${esc(a.id)}">${['todo', 'late'].includes(st.k) ? 'Submit' : st.k === 'returned' ? 'Resubmit' : 'View'}</a></div></div>`).join('')}</div>`
       : `<div class="empty">No activities allotted to you yet. They appear here when your teacher allots them.</div>`)}
   </div>`;
 }
@@ -354,7 +354,7 @@ async function workView(main, id) {
   const headHtml = `<header class="vhead"><div class="eyebrow"><a href="#home">My activities</a><span>›</span>${kindChip(a)}<span class="chip">${esc(KINDS[K].who)}</span>${coChips(a.co)}</div><h1>${esc(actTitle(a, g, 300))}</h1><p class="task">${esc(a.instructions)}</p>`;
   if (a.group && !g) { main.innerHTML = `<div class="wrap">${headHtml}</header><div class="verdict idle">This is a group activity, and your teacher has not added you to a micro-project group yet.</div></div>`; return; }
   const K6S = K === 'course' ? k6Settings(await API.getSetting('k6').catch(() => null)) : null;
-  const s = (await mySubMap([a]))[a.id]; const st = subState(a, s); const locked = s?.status === 'graded';
+  const s = (await mySubMap([a]))[a.id]; const st = subState(a, s); const locked = !!s && s.status !== 'returned'; // one submission only; the teacher reopens it with Return for resubmission
   const mp = g ? mpItem(g.mp) : null; const lab = '';
   /* files from the admin's list (the assignment, or the group's micro project) plus the teacher's own */
   const src0 = a.group ? mp : CATALOG_ITEMS.find(i => i.id === a.catalogId);
@@ -383,8 +383,8 @@ async function workView(main, id) {
     ${a.group ? `<div class="ailog">${mp?.description ? esc(mp.description) + '<br>' : ''}<span class="small"><b>${esc(g.name)}</b>: ${esc((g.memberInfo || []).map(m => m.name).join(', '))}. Any member can submit for the group.${s?.submittedByName ? ' Last submitted by ' + esc(s.submittedByName) + '.' : ''}</span>
       <br><span class="small"><b>Marked individually.</b> Your marks: attendance ${esc(String(attMax(a)))} + your part ${esc(String(subMax(a)))} = ${esc(String(a.maxMarks))}. Sessions attended: <b>${esc(attText(attOf(a, ME.uid)))}</b>${attOf(a, ME.uid).total ? ` (${esc(String(attOf(a, ME.uid).marks))}/${esc(String(attMax(a)))} marks)` : ''}.</span></div>` : ''}
     ${s?.status === 'graded' && marksOf(a, s, ME.uid) !== null ? `<div class="feedback"><span class="small muted">Your marks</span><span class="marksbig">${esc(String(marksOf(a, s, ME.uid)))} / ${esc(String(a.maxMarks))}</span>${a.group && s.memberMarks ? `<span class="small">Attendance ${esc(String(attOf(a, ME.uid).marks))}/${esc(String(attMax(a)))} (${esc(attText(attOf(a, ME.uid)))} sessions) + own part ${esc(String(subOf(a, s, ME.uid)))}/${esc(String(subMax(a)))}</span>` : ''}${s.feedback ? `<b>Teacher's feedback</b><div style="white-space:pre-wrap">${esc(s.feedback)}</div>` : ''}<span class="small muted">Evaluated ${esc(fmtTime(s.gradedAt))}${s.gradedByName ? ' by ' + esc(s.gradedByName) : ''}</span></div>` : ''}
-    ${s?.status === 'returned' ? `<div class="feedback ret"><b>Returned for revision</b><div style="white-space:pre-wrap">${esc(s.feedback || 'Please revise and resubmit.')}</div></div>` : ''}
-    ${s?.status === 'submitted' ? `<div class="verdict ok">Submitted ${esc(fmtTime(s.submittedAt))}${isLate(a, s) ? ' (after the deadline)' : ''}. You can edit and resubmit until your teacher evaluates it.</div>` : ''}
+    ${s?.status === 'returned' ? `<div class="feedback ret"><b>Returned for resubmission</b><div style="white-space:pre-wrap">${esc(s.feedback || 'Please revise and resubmit.')}</div></div>` : ''}
+    ${s?.status === 'submitted' ? `<div class="verdict ok">Submitted ${esc(fmtTime(s.submittedAt))}${isLate(a, s) ? ' (after the deadline)' : ''}. If you need to change it, ask your teacher to return it for resubmission.</div>` : ''}
     ${!s && a.due && a.due < today() ? '<div class="verdict bad">The deadline has passed. You can still submit, but it will be marked late.</div>' : ''}
     ${sec(locked ? 'Your submission' : 'Submit', locked ? 'What you submitted' : (K === 'course' ? 'Course details' : 'Your submission'), `<form class="card stack" id="subForm" novalidate>${fields}
       ${locked ? '' : `<label class="row small" style="flex-wrap:nowrap;align-items:flex-start"><input type="checkbox" id="wDecl" style="margin-top:3px"> <span>${K === 'course' ? 'I completed this course myself and the certificate is mine.' : K === 'microproject' ? 'Our group did this work ourselves, and all AI help is declared above.' : 'I wrote this myself, and all AI help is declared above.'}</span></label>
@@ -420,6 +420,8 @@ async function workView(main, id) {
     if (!$('#wDecl').checked) return fail('Tick the declaration to submit.');
     const b = $('#wSubmit'); b.disabled = true; b.textContent = 'Submitting…';
     try {
+      const now = (await mySubMap([a]))[a.id]; // someone in the group may have submitted meanwhile
+      if (now && now.status !== 'returned') { toast(a.group ? 'Your group has already submitted this.' : 'Already submitted.'); return route(); }
       const common = {...d, assignmentId: id, kind: K, status: 'submitted', submittedAt: Date.now()};
       if (a.group) await API.saveSubmission(id + '_' + g.id, {...common, groupId: g.id, groupName: g.name, batch: g.batch || '', members: g.members, submittedBy: ME.uid, submittedByName: ME.name || ME.email});
       else await API.saveSubmission(id + '_' + ME.uid, {...common, studentId: ME.uid, studentName: ME.name || '', roll: ME.roll || '', batch: ME.batch || ''});
@@ -572,7 +574,7 @@ async function reviewView(main, id) {
         : `<div class="grid3"><label class="f">Marks out of ${esc(String(a.maxMarks))}<input type="number" id="gMarks" min="0" max="${esc(String(a.maxMarks))}" step="0.5" value="${s.status === 'graded' ? esc(String(s.marks)) : ''}"></label></div>`}
         <label class="f">Feedback to the ${G ? 'group' : 'student'}<textarea id="gFb" rows="3">${esc(s.feedback || '')}</textarea></label>
         <div class="verdict bad" id="gErr" hidden></div>
-        <div class="row"><button class="btn primary" id="gSave">Save marks</button><button class="btn" id="gRet">Return for revision</button><button class="btn del" id="gDel">Delete submission</button>${s.status === 'graded' ? `<span class="small muted">Evaluated ${esc(fmtTime(s.gradedAt))}${s.gradedByName ? ' by ' + esc(s.gradedByName) : ''}</span>` : ''}</div></div>`) : ''}
+        <div class="row"><button class="btn primary" id="gSave">Save marks</button><button class="btn" id="gRet">Return for resubmission</button><button class="btn del" id="gDel">Delete submission</button>${s.status === 'graded' ? `<span class="small muted">Evaluated ${esc(fmtTime(s.gradedAt))}${s.gradedByName ? ' by ' + esc(s.gradedByName) : ''}</span>` : ''}</div></div>`) : ''}
     </div>`;
     $$('[data-open]').forEach(b => b.onclick = () => { sel = b.dataset.open; render(); ($('#gMarks') || $('[data-mm]'))?.scrollIntoView({behavior: 'smooth', block: 'center'}); });
     wireAttachments(a, true, render, catSrc?.attachments || []);
@@ -612,7 +614,7 @@ async function reviewView(main, id) {
     $('#gRet').onclick = async () => {
       const fb = $('#gFb').value.trim(); if (!fb) return fail('Write feedback that says what to change.');
       const patch = {status: 'returned', feedback: fb, marks: null, ...(G ? {memberMarks: null} : {}), gradedAt: Date.now(), gradedBy: ME.uid, gradedByName: ME.name || ME.email};
-      try { await API.gradeSubmission(s.id, patch); Object.assign(s, patch); toast('Returned for revision.'); render(); } catch (e) { fail(errMsg(e)); }
+      try { await API.gradeSubmission(s.id, patch); Object.assign(s, patch); toast('Returned. The student can now resubmit.'); render(); } catch (e) { fail(errMsg(e)); }
     };
   };
   render();

@@ -437,7 +437,7 @@ function classSheet(doc, studs, D) {
   y = pdfTable(doc, y, head, body, cs, {styles: {...TBL.styles, fontSize: acts.length > 10 ? 7 : 8}});
   y = pdfSection(doc, y, 'Activity codes');
   y = pdfTable(doc, y, ['Code', 'Activity', 'Type', 'Deadline', 'Max'], acts.map((a, i) => [codes[i], clip(a.title, 110), KINDS[kindOf(a)].label + ' (' + KINDS[kindOf(a)].who.toLowerCase() + ')', fmtDate(a.due), a.maxMarks]), {0: {cellWidth: 14}, 3: {cellWidth: 26}, 4: {cellWidth: 14, halign: 'right'}});
-  doc.setFontSize(8.5); doc.setTextColor(90); doc.text(PDFX('Key: number = marks obtained; S = submitted, not yet evaluated; R = returned for revision; NS = not submitted after deadline; - = pending; NA = not allotted.'), 14, y + 3);
+  doc.setFontSize(8.5); doc.setTextColor(90); doc.text(PDFX('Key: number = marks obtained; S = submitted, not yet evaluated; R = returned for resubmission; NS = not submitted after deadline; - = pending; NA = not allotted.'), 14, y + 3);
   doc.text(PDFX(`Marks scheme: ${schemeText}. Each category is scaled from all activities allotted in it; work not yet evaluated counts 0.`), 14, y + 8); doc.setTextColor(20);
   pdfSignatures(doc, y + 13,['Subject teacher', 'Head of Department']);
 }
