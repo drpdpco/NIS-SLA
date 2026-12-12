@@ -517,11 +517,10 @@ async function assignView(main) {
   if (pre && !pre.startsWith('cat:') && pre !== 'courses' && pre !== 'microproject') { const c = LIST.find(i => i.lab === pre); pre = c ? 'cat:' + c.id : null; }
   let kind = pre === 'courses' ? 'course' : pre === 'microproject' ? 'microproject' : 'assignment';
   const startDef = toLocalInput(Date.now()), endDef = isoLocal(new Date(Date.now() + 14 * 864e5)) + 'T23:59';
-  const noMp = GROUPS.filter(g => !g.mp).length;
+  const MPS = CATALOG_ITEMS.filter(i => i.kind === 'microproject');
   main.innerHTML = `<div class="wrap"><header class="vhead"><div class="eyebrow"><a href="#home">Teacher dashboard</a><span>›</span><span>Allot</span></div><h1>Allot an activity</h1><p class="lede hint">Choose the type, set the deadline and maximum marks, and choose who receives it. Students submit by the deadline you set.</p></header>
     <form class="card stack" id="asForm" novalidate>
       <div class="stack" style="gap:6px"><span class="small" style="font-weight:600;color:var(--muted)">Activity type</span><div class="kindpick">${Object.entries(KINDS).filter(([k]) => k !== 'microproject').concat([['microproject', KINDS.microproject]]).sort((x, y) => ['microproject', 'assignment', 'course'].indexOf(x[0]) - ['microproject', 'assignment', 'course'].indexOf(y[0])).map(([k, K]) => `<label class="kindopt"><input type="radio" name="asKind" value="${k}" ${k === kind ? 'checked' : ''}><b>${K.label}</b><span class="small muted">${K.who}</span></label>`).join('')}</div></div>
-      <div id="asMpNote" class="ailog" hidden>Each group works on the micro project allotted to it under <a href="#groups">Groups and micro projects</a> (${GROUPS.length} groups${noMp ? ', ' + noMp + ' without a micro project yet' : ''}). One submission per group, but each member is evaluated individually: marks for the practical sessions they attend (recorded under <b>Attendance</b> on the dashboard, 40% of the maximum by default) plus marks for their part in the submission.</div>
       <div id="asCatBox" class="stack" style="gap:6px"><label class="f"><span class="req">Assignment from the list</span><select id="asCat">${LIST.length ? '<option value="">Choose an assignment…</option>' : ''}${LIST.map(i => `<option value="cat:${esc(i.id)}">${esc(String(i.no ?? ''))}. ${esc(short(i.title, 110))}${(i.attachments || []).length ? ' (' + i.attachments.length + ' file' + (i.attachments.length === 1 ? '' : 's') + ')' : ''}</option>`).join('')}<option value="">Other: write my own</option></select></label>
         ${LIST.length ? '' : `<span class="small muted">The assignment list is empty. ${ME.role === 'admin' ? 'Upload it under <a href="#catalog">Assignment and micro-project list</a>.' : 'The admin uploads it under Assignment and micro-project list.'}</span>`}</div>
       <label class="f"><span class="req">Title</span><input type="text" id="asTitle" maxlength="160"></label>
@@ -532,11 +531,12 @@ async function assignView(main) {
       <div class="stack" style="gap:6px"><span class="small" style="font-weight:600;color:var(--muted)">Course outcomes covered</span><div class="row">${Object.keys(CO).map(c => `<label class="row small" title="${esc(CO[c])}"><input type="checkbox" data-co="${c}"> ${c}</label>`).join('')}</div></div>
       <div class="grid3"><label class="f"><span class="req">Start: opens for students</span><input type="datetime-local" id="asOpen" value="${startDef}"></label><label class="f"><span class="req">End: submission deadline</span><input type="datetime-local" id="asDue" value="${endDef}"></label><label class="f"><span class="req">Maximum marks</span><input type="number" id="asMax" min="1" max="100" value="10"></label></div>
       <div class="indiv" id="asWhen" aria-live="polite"></div><span class="small muted" id="asDueHint"></span>
-      <div class="stack" style="gap:8px"><span class="small" style="font-weight:600;color:var(--muted)">Allot to</span>
+      <div class="stack" id="asToBox" style="gap:8px"><span class="small" style="font-weight:600;color:var(--muted)">Allot to</span>
         <div class="row"><label class="row small"><input type="radio" name="asT" value="all" checked> <span id="asAllLbl"></span></label><label class="row small"><input type="radio" name="asT" value="batch"> <span id="asBatchLbl"></span></label><label class="row small"><input type="radio" name="asT" value="pick"> <span id="asPickLbl"></span></label></div>
         <div id="asBatchBox" hidden><label class="f">Batch<input type="text" id="asBatch" list="asBatches" placeholder="e.g. CO5I-A"><datalist id="asBatches">${batches.map(b => `<option value="${esc(b)}">`).join('')}</datalist></label></div>
         <div id="asStuBox" hidden class="card" style="max-height:260px;overflow:auto;padding:10px">${studs.length ? studs.map(s => `<label class="row small" style="padding:3px 0"><input type="checkbox" data-stu="${esc(s.uid)}"> ${esc(s.roll ? s.roll + ' · ' : '')}${esc(s.name)} <span class="muted">${esc(s.batch || '')}</span></label>`).join('') : '<span class="muted small">No students have registered yet.</span>'}</div>
-        <div id="asGrpBox" hidden class="card" style="max-height:260px;overflow:auto;padding:10px">${GROUPS.length ? GROUPS.map(g => `<label class="row small" style="padding:3px 0"><input type="checkbox" data-grp="${esc(g.id)}"> ${esc(g.name)} <span class="muted">${esc(g.batch || '')} · ${(g.members || []).length} members · ${esc(groupMpText(g, 40))}</span></label>`).join('') : '<span class="muted small">No groups yet. Form them under Groups and micro projects.</span>'}</div></div>
+        <div id="asGrpBox" hidden class="card" style="max-height:260px;overflow:auto;padding:10px">${GROUPS.length ? GROUPS.map(g => `<label class="row small" style="padding:3px 0"><input type="checkbox" data-grp="${esc(g.id)}"> ${esc(g.name)} <span class="muted">${esc(g.batch || '')} · ${(g.members || []).length} members</span></label>`).join('') : '<span class="muted small">No groups yet. Form them under Groups and micro projects.</span>'}</div>
+        <div id="asMpBox" class="stack" style="gap:8px" hidden></div></div>
       <div class="verdict bad" id="asErr" hidden></div>
       <div class="row"><button class="btn primary" type="submit" id="asBtn">Allot activity</button><a class="btn ghost" href="#home">Cancel</a></div>
     </form></div>`;
@@ -545,7 +545,7 @@ async function assignView(main) {
   let lastDefault = '';
   const setKind = k => {
     const prevKind = kind; kind = k; const K = KINDS[k], grp = k === 'microproject';
-    $('#asCatBox').hidden = k !== 'assignment'; $('#asMpNote').hidden = !grp;
+    $('#asCatBox').hidden = k !== 'assignment'; (grp ? $('#asCatBox') : $('#asDueHint')).after($('#asToBox')); // micro-project: ask for the groups and their micro projects first
     $('#asAllLbl').textContent = grp ? `All groups (${GROUPS.length})` : `Whole class: all students (${studs.length})`;
     $('#asBatchLbl').textContent = grp ? 'Groups of one class / batch' : 'One class / batch'; $('#asPickLbl').textContent = grp ? 'Selected groups' : 'Selected students';
     const title = $('#asTitle'), inst = $('#asInst');
@@ -554,7 +554,43 @@ async function assignView(main) {
     if (prevKind !== k || !$('#asMax').dataset.touched) $('#asMax').value = K.marks;
     syncT();
   };
-  const syncT = () => { const v = $('[name=asT]:checked').value; $('#asBatchBox').hidden = v !== 'batch'; $('#asStuBox').hidden = !(v === 'pick' && kind !== 'microproject'); $('#asGrpBox').hidden = !(v === 'pick' && kind === 'microproject'); };
+  const syncT = () => { const v = $('[name=asT]:checked').value; $('#asBatchBox').hidden = v !== 'batch'; $('#asStuBox').hidden = !(v === 'pick' && kind !== 'microproject'); $('#asGrpBox').hidden = !(v === 'pick' && kind === 'microproject'); mpBox(); };
+  /* micro-project: the teacher chooses each group's micro project here; it is saved to the group when the activity is allotted */
+  const mpPick = Object.fromEntries(GROUPS.map(g => [g.id, {mp: g.mp === 'custom' ? 'custom' : mpItem(g.mp) ? mpId(g.mp) : '', title: g.mpTitle || ''}]));
+  const mpGroups = () => {
+    const v = $('[name=asT]:checked').value, ticked = $$('[data-grp]').filter(x => x.checked).map(x => x.dataset.grp);
+    return GROUPS.filter(g => v === 'all' || (v === 'batch' ? groupTargeted({target: {type: 'batch', batch: $('#asBatch').value}}, g) : ticked.includes(g.id)));
+  };
+  const mpOptions = g => MPS.map(m => {
+    const given = GROUPS.filter(x => x.id !== g.id && mpPick[x.id].mp === m.id).map(x => x.name).join(', ');
+    return `<option value="${esc(m.id)}"${mpPick[g.id].mp === m.id ? ' selected' : ''}>${esc(String(m.no ?? ''))}. ${esc(short(m.title, 100))}${given ? ' (given to ' + esc(given) + ')' : ''}</option>`;
+  }).join('');
+  const mpRow = g => {
+    const p = mpPick[g.id], own = p.mp === 'custom';
+    return `<div class="mprow"><div><b>${esc(g.name)}</b><br><span class="small muted">${esc((g.memberInfo || []).map(m => m.name).join(', '))}</span></div><div class="stack" style="gap:6px"><select data-mpfor="${esc(g.id)}" aria-label="Micro project for ${esc(g.name)}"><option value="">Choose a micro project…</option>${mpOptions(g)}<option value="custom"${own ? ' selected' : ''}>Other: write my own</option></select>${own ? `<input type="text" data-mptitle="${esc(g.id)}" maxlength="300" placeholder="Micro-project title" aria-label="Micro-project title for ${esc(g.name)}" value="${esc(p.title)}">` : ''}</div></div>`;
+  };
+  const mpBox = () => {
+    const box = $('#asMpBox'); box.hidden = kind !== 'microproject'; if (box.hidden) return;
+    const gs = mpGroups();
+    if (!GROUPS.length) { box.innerHTML = '<div class="verdict idle">No groups yet. Form them first under <a href="#groups">Groups</a>.</div>'; return; }
+    if (!gs.length) { box.innerHTML = `<span class="small muted">${$('[name=asT]:checked').value === 'pick' ? 'Tick the groups above, then choose their micro projects here.' : 'Enter a batch that has groups.'}</span>`; return; }
+    box.innerHTML = `<span class="small" style="font-weight:600;color:var(--muted)"><span class="req">Which micro project for each group?</span></span><div class="mppick">${gs.map(mpRow).join('')}</div>`;
+    $$('[data-mpfor]').forEach(s => s.onchange = () => {
+      const id = s.dataset.mpfor; mpPick[id].mp = s.value; mpBox();
+      const next = $$(s.value === 'custom' ? '[data-mptitle]' : '[data-mpfor]').find(x => (x.dataset.mptitle || x.dataset.mpfor) === id); if (next) next.focus();
+    });
+    $$('[data-mptitle]').forEach(i => i.oninput = () => { mpPick[i.dataset.mptitle].title = i.value; });
+  };
+  const saveMpPicks = async gs => {
+    const now = await API.listGroups();
+    for (const g of gs) {
+      const cur = now.find(x => x.id === g.id), p = mpPick[g.id], mpTitle = p.mp === 'custom' ? p.title.trim() : '';
+      if (!cur) throw {message: g.name + ' no longer exists. Reload the page and try again.'};
+      const was = cur.mp === 'custom' ? 'custom' : cur.mp ? mpId(cur.mp) : '';
+      if (was !== p.mp || (cur.mpTitle || '') !== mpTitle) { const {id, ...rest} = cur; await API.saveGroup(id, {...rest, mp: p.mp, mpTitle, updatedAt: Date.now()}); }
+    }
+  };
+  $('#asBatch').addEventListener('input', () => mpBox()); $$('[data-grp]').forEach(c => c.addEventListener('change', () => mpBox()));
   const listItem = v => v && v.startsWith('cat:') ? LIST.find(i => i.id === v.slice(4)) : null;
   const fill = v => { const c = listItem(v); if (!c) return; $('#asTitle').value = c.title; $('#asInst').value = c.description || c.title; $$('[data-co]').forEach(x => x.checked = (c.co || []).includes(x.dataset.co)); $('#asMax').value = c.marks || KINDS[c.kind]?.marks || 15; const hint = $('#asDueHint'), set = c.openAt || c.due; if (set || hint.textContent) { $('#asOpen').value = c.openAt ? toLocalInput(c.openAt) : startDef; $('#asDue').value = dueInput(c) || endDef; } hint.textContent = set ? 'Dates set by the admin; you can change them.' : ''; showWhen(); };
   $$('[name=asKind]').forEach(r => r.onchange = () => setKind(r.value));
@@ -577,11 +613,16 @@ async function assignView(main) {
     if (tt === 'batch') { target.batch = $('#asBatch').value.trim(); if (!target.batch) return fail('Enter the batch name.'); }
     if (tt === 'pick' && !grp) { target.studentIds = $$('[data-stu]').filter(x => x.checked).map(x => x.dataset.stu); if (!target.studentIds.length) return fail('Select at least one student.'); }
     if (tt === 'pick' && grp) { target.groupIds = $$('[data-grp]').filter(x => x.checked).map(x => x.dataset.grp); if (!target.groupIds.length) return fail('Select at least one group.'); }
+    const mpGs = grp ? mpGroups() : [];
+    if (grp && !mpGs.length) return fail('No group is in this batch. Check the batch name.');
+    const noMp = mpGs.filter(g => !mpPick[g.id].mp || (mpPick[g.id].mp === 'custom' && !mpPick[g.id].title.trim()));
+    if (noMp.length) return fail('Choose the micro project for ' + noMp.map(g => g.name).join(', ') + '.');
     const files = [...$('#asFiles').files]; const fErr = checkFiles(files); if (fErr) return fail(fErr);
     const links = parseLinks($('#asLinks').value); const badL = links.find(l => !safeUrl(l)); if (badL) return fail(`This link does not start with https:// : ${badL}`);
     const b = $('#asBtn'); b.disabled = true; b.textContent = 'Allotting…';
     try {
       const attachments = files.length ? await uploadAll(files, t => { b.textContent = t; }) : [];
+      if (grp) await saveMpPicks(mpGs);
       await API.createAssignment({kind, taskId: kind === 'assignment' ? (li?.lab || 'custom') : kind === 'course' ? 'courses' : 'microproject', catalogId: li?.id || '', title, instructions: inst, co, ...win, maxMarks: max, group: grp, target, attachments, links, createdBy: ME.uid, createdByName: ME.name || ME.email, createdAt: Date.now()});
       toast('Activity allotted' + (attachments.length ? ' with ' + attachments.length + ' file' + (attachments.length === 1 ? '' : 's') : '') + '.' + (win.openAt > Date.now() ? ' It opens for students on ' + fmtWhen(win.openAt) + '.' : '')); location.hash = '#home';
     }

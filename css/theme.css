@@ -160,6 +160,11 @@ input[type=datetime-local]{width:100%;min-width:0}
 .row .btnpair .btn.danger{white-space:normal;text-align:left}
 .datesform{max-width:620px;padding:6px 0 10px}
 table.t #datesRow:hover td{background:transparent}
+/* allot form: which micro project for each group */
+.mppick{display:grid;gap:8px}
+.mprow{display:grid;grid-template-columns:minmax(140px,1fr) minmax(0,2.4fr);gap:8px 16px;align-items:center;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.mprow select,.mprow input{width:100%;min-width:0}
+@media(max-width:640px){.mprow{grid-template-columns:minmax(0,1fr)}}
 /* activity that has not opened yet */
 .taskrow.s-upcoming{opacity:.85}
 .opensoon{align-items:center;text-align:center;padding:36px 20px}
