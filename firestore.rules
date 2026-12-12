@@ -57,11 +57,13 @@ service cloud.firestore {
       allow update, delete: if isStaff();
     }
 
-    // The department's assignment and micro-project list: the admin uploads and edits it,
-    // teachers allot from it, students read the items allotted to them.
+    // The department's assignment and micro-project list. The admin edits everything; teachers add, edit
+    // and delete micro projects only. Students read the items allotted to them.
     match /catalog/{cid} {
       allow read: if hasProfile();
-      allow create, update, delete: if isAdmin();
+      allow create: if isAdmin() || (isStaff() && request.resource.data.kind == 'microproject');
+      allow update: if isAdmin() || (isStaff() && resource.data.kind == 'microproject' && request.resource.data.kind == 'microproject');
+      allow delete: if isAdmin() || (isStaff() && resource.data.kind == 'microproject');
     }
 
     // Settings. 'k6' (K-6 sheet heading and course list) is read by everyone with a profile,
