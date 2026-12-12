@@ -152,7 +152,9 @@ details.more .menu .btn{white-space:normal;text-align:left;font-weight:500}
 .chippick input:checked+span{border-color:var(--accent);background:var(--accent);color:var(--on-accent)}
 .chippick input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
 input[type=datetime-local]{width:100%;min-width:0}
-/* edit dates on the dashboard */
+/* edit dates on the dashboard; the button has the same outlined format as .btn.del */
+.btn.edit{color:var(--accent);border-color:var(--accent);background:var(--surface)}
+.btn.edit:hover{background:var(--accent-soft)}
 .datesform{max-width:620px;padding:6px 0 10px}
 table.t #datesRow:hover td{background:transparent}
 /* activity that has not opened yet */
