@@ -114,7 +114,7 @@ async function groupDetail(main, g, staff) {
 }
 
 /* ---------- Groups: teacher forms groups and allots micro projects ---------- */
-let editGroupId = null, newGroupMp = null;
+let editGroupId = null;
 async function groupsView(main) {
   loading(main, 'groups'); await refreshGroups(); await refreshCatalog();
   const MPS = CATALOG_ITEMS.filter(i => i.kind === 'microproject');
@@ -123,7 +123,7 @@ async function groupsView(main) {
   const batches = [...new Set([...studs.map(s => (s.batch || '').trim()), ...GROUPS.map(g => (g.batch || '').trim())].filter(Boolean))].sort();
   const fb = store.get('groupBatch', ''); const shown = GROUPS.filter(g => !fb || (g.batch || '').trim() === fb);
   const ungrouped = studs.filter(s => (!fb || (s.batch || '').trim() === fb) && !GROUPS.some(g => (g.members || []).includes(s.uid)));
-  let editing = GROUPS.find(g => g.id === editGroupId) ? {...GROUPS.find(g => g.id === editGroupId)} : newGroupMp ? {id: null, name: 'Group ' + (GROUPS.length + 1), batch: fb, members: [], mp: newGroupMp, mpTitle: '', guide: ME.uid} : null; editGroupId = null; newGroupMp = null;
+  let editing = GROUPS.find(g => g.id === editGroupId) ? {...GROUPS.find(g => g.id === editGroupId)} : null; editGroupId = null;
   const mpStatus = g => { const ts = as.filter(a => a.group && groupTargeted(a, g)); if (!ts.length) return '<span class="muted small">No activity allotted</span>'; return ts.map(a => { const s = subs.find(x => x.id === a.id + '_' + g.id), st = subState(a, s); return `<span class="chip ${st.chip}" title="${esc(a.title)}">${esc(s?.status === 'graded' ? s.marks + '/' + a.maxMarks : st.label)}</span>`; }).join(' '); };
   const render = () => {
     main.innerHTML = `<div class="wrap"><header class="vhead"><div class="eyebrow"><span>Teaching</span><span>›</span><span>Groups</span></div><h1>Groups and micro projects</h1>
@@ -250,7 +250,7 @@ async function catalogView(main) {
     if (!list.length) return `<div class="empty">${canEdit(kind) ? `No ${kind === 'assignment' ? 'assignments' : 'micro projects'} yet. Use <b>Add ${kind === 'assignment' ? 'assignment' : 'micro project'}</b> to upload the first one.` : 'The admin has not uploaded any yet.'}</div>`;
     return `<div class="tw"><table class="t"><thead><tr><th class="num">No.</th><th>${kind === 'assignment' ? 'Assignment' : 'Micro project'}</th><th>COs</th><th class="num">Marks</th>${kind === 'microproject' ? '<th>Allotted to</th>' : '<th>Start and end</th><th>Allotted</th>'}<th></th></tr></thead><tbody>${list.map(i => { const gs = kind === 'microproject' ? GROUPS.filter(g => mpId(g.mp) === i.id) : [];
       return `<tr><td class="num mono">${esc(String(i.no ?? ''))}</td><td><b>${esc(i.title)}</b>${i.description && i.description !== i.title ? `<br><span class="small muted">${esc(short(i.description, 160))}</span>` : ''}${fileCount(i) ? `<br><span class="chip">${fileCount(i)} file${fileCount(i) === 1 ? '' : 's'}</span>` : ''}</td><td>${coChips(i.co)}</td><td class="num">${esc(String(i.marks ?? ''))}</td>${kind === 'microproject' ? `<td class="small">${gs.length ? esc(gs.map(g => g.name).join(', ')) : '<span class="muted">—</span>'}</td>` : `<td class="small">${i.openAt ? 'Opens ' + esc(fmtWhen(i.openAt)) + '<br>' : ''}${i.due ? 'Ends ' + esc(fmtDue(i)) : i.openAt ? '' : '<span class="muted">Teacher sets it</span>'}</td><td class="small">${allotted(i.id).length ? allotted(i.id).map(a => `<span class="chip ok">${esc(targetLabel(a))} · due ${esc(fmtDue(a))}</span>`).join(' ') : '<span class="muted">Not yet</span>'}</td>`}
-        <td><div class="row" style="flex-wrap:nowrap">${kind === 'assignment' ? `<button class="btn sm primary" data-allot="${esc(i.id)}">Allot to class</button>` : `<button class="btn sm primary" data-allotmp="${esc(i.id)}">Allot to a group</button>`}${canEdit(kind) ? `<button class="btn sm" data-cedit="${esc(i.id)}">Edit</button><button class="btn sm del" data-cdel="${esc(i.id)}">Delete</button>` : ''}</div></td></tr>`; }).join('')}</tbody></table></div>`;
+        <td><div class="row" style="flex-wrap:nowrap">${kind === 'assignment' ? `<button class="btn sm primary" data-allot="${esc(i.id)}">Allot to class</button>` : ''}${canEdit(kind) ? `<button class="btn sm" data-cedit="${esc(i.id)}">Edit</button><button class="btn sm del" data-cdel="${esc(i.id)}">Delete</button>` : ''}</div></td></tr>`; }).join('')}</tbody></table></div>`;
   };
   const editorHtml = () => { const e = editing; const M = e.kind === 'microproject';
     return `<form class="card stack" id="ceForm" novalidate><h2>${e.id ? 'Edit' : 'Add'} ${M ? 'micro project' : 'assignment'}</h2>
@@ -267,13 +267,12 @@ async function catalogView(main) {
   const addBtn = kind => `<div class="row"><button class="btn primary" data-ceadd="${kind}">+ Add ${kind === 'assignment' ? 'assignment' : 'micro project'}</button></div>`; // at the end of each list
   const render = () => {
     main.innerHTML = `<div class="wrap"><header class="vhead"><div class="eyebrow"><span>${admin ? 'Administration' : 'Teaching'}</span></div><h1>${admin ? 'Assignment and micro-project list' : 'Micro-Project List'}</h1>
-      <p class="lede hint">${admin ? 'Upload Assignment 1 to ' + ASSIGNMENTS_PLANNED + ' as you give them, and the micro projects, with question papers and guideline files. You can set the start and end for each assignment, or leave it to the teachers. Teachers see this list and allot assignments to their class and micro projects to student groups.' : 'Add, edit or delete micro projects, and allot them to student groups. All teachers share this list.'}</p>
+      <p class="lede hint">${admin ? 'Upload Assignment 1 to ' + ASSIGNMENTS_PLANNED + ' as you give them, and the micro projects, with question papers and guideline files. You can set the start and end for each assignment, or leave it to the teachers. Teachers see this list and allot assignments to their class and micro projects to student groups.' : 'Add, edit or delete micro projects. All teachers share this list. Allot them to groups from Allot activity.'}</p>
       ${admin ? `<div class="row"><button class="btn primary" data-ceadd="assignment">Add assignment</button><button class="btn primary" data-ceadd="microproject">Add micro project</button>${CATALOG_ITEMS.length ? `<button class="btn del" id="ceClear">Delete all ${CATALOG_ITEMS.length} items</button>` : ''}</div>` : ''}</header>
       ${editing ? editorHtml() : ''}
       ${admin ? sec('Individual activity', (n => `Assignments · ${n <= ASSIGNMENTS_PLANNED ? n + ' of ' + ASSIGNMENTS_PLANNED : n} uploaded`)(CATALOG_ITEMS.filter(i => i.kind === 'assignment').length), table('assignment') + addBtn('assignment')) + sec('Group activity', 'Micro projects', table('microproject') + addBtn('microproject'))
         : table('microproject') + addBtn('microproject') /* teachers: micro projects only; they allot assignments from Allot activity */}</div>`;
     $$('[data-allot]').forEach(b => b.onclick = () => { assignPrefill = 'cat:' + b.dataset.allot; location.hash = '#assign'; });
-    $$('[data-allotmp]').forEach(b => b.onclick = () => { newGroupMp = b.dataset.allotmp; location.hash = '#groups'; });
     const blank = kind => ({id: null, kind, no: (Math.max(0, ...CATALOG_ITEMS.filter(i => i.kind === kind).map(i => +i.no || 0)) + 1), title: '', description: '', co: [], marks: KINDS[kind].marks, lab: '', attachments: [], links: []});
     $$('[data-ceadd]').forEach(b => b.onclick = () => { editing = blank(b.dataset.ceadd); removed = []; render(); $('#ceForm').scrollIntoView({block: 'start'}); });
     $$('[data-cedit]').forEach(b => b.onclick = () => { const i = CATALOG_ITEMS.find(x => x.id === b.dataset.cedit); editing = {...i, attachments: [...(i.attachments || [])], links: [...(i.links || [])]}; removed = []; render(); $('#ceForm').scrollIntoView({block: 'start'}); });
