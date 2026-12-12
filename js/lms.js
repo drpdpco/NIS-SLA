@@ -7,6 +7,16 @@ const FB_OK = !!(CFG.firebase && CFG.firebase.apiKey && !/^PASTE/.test(CFG.fireb
 const ADMIN_EMAILS = (CFG.adminEmails || []).map(e => String(e).trim().toLowerCase());
 const ROLES = ['student', 'teacher', 'admin'];
 const isStaff = u => u && (u.role === 'teacher' || u.role === 'admin');
+/* batch: chosen from this list, or typed under Other */
+const BATCHES = ['Batch-A', 'Batch-B', 'Batch-C'];
+const batchText = b => /^batch/i.test(b || '') ? b : 'Batch ' + b;
+const batchField = (id, value = '') => {
+  const v = (value || '').trim(), known = BATCHES.find(b => b.toLowerCase() === v.toLowerCase()), other = !!v && !known;
+  return `<div class="grid2"><label class="f">Batch<select id="${id}Batch" data-batchsel="${id}"><option value="">Choose your batch…</option>${BATCHES.map(b => `<option${b === known ? ' selected' : ''}>${b}</option>`).join('')}<option value="other"${other ? ' selected' : ''}>Other</option></select></label><label class="f" id="${id}BatchOther"${other ? '' : ' hidden'}>Batch name<input type="text" maxlength="30" value="${other ? esc(v) : ''}"></label></div>`;
+};
+/* the chosen batch; null when Other is chosen but nothing is typed */
+const batchValue = id => { const v = $('#' + id + 'Batch').value; if (v !== 'other') return v; const t = $('#' + id + 'BatchOther input').value.trim(); return t ? BATCHES.find(b => b.toLowerCase() === t.toLowerCase()) || t : null; };
+document.addEventListener('change', e => { const id = e.target.dataset?.batchsel; if (!id) return; const o = $('#' + id + 'BatchOther'); o.hidden = e.target.value !== 'other'; if (!o.hidden) o.querySelector('input').focus(); });
 const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const byRoll = (a, b) => String(a.batch || '').localeCompare(String(b.batch || '')) || String(a.roll || '').localeCompare(String(b.roll || ''), undefined, {numeric: true}) || String(a.name || '').localeCompare(String(b.name || ''));
 const fmtDate = d => d ? new Date(d + 'T00:00:00').toLocaleDateString(undefined, {day: 'numeric', month: 'short', year: 'numeric'}) : 'No due date';
@@ -72,10 +82,10 @@ const Demo = {
     if (!u && Object.values(this.d.removed || {}).some(r => r.email.toLowerCase() === email.toLowerCase())) throw {code: 'app/removed'};
     if (!u || u.pw !== await pwHash(email, pw)) throw {code: 'auth/invalid-credential'}; this.setSession(u.uid);
   },
-  async signUp({name, email, password, roll, batch}) {
+  async signUp({name, email, password, roll, enrol, batch}) {
     if (!/^\S+@\S+\.\S+$/.test(email)) throw {code: 'auth/invalid-email'}; if (password.length < 6) throw {code: 'auth/weak-password'};
     if (Object.values(this.d.users).some(x => x.email.toLowerCase() === email.toLowerCase())) throw {code: 'auth/email-already-in-use'};
-    const uid = 'u' + rid(); this.d.users[uid] = {uid, name, email, role: ADMIN_EMAILS.includes(email.toLowerCase()) ? 'admin' : 'student', roll, batch, createdAt: Date.now(), pw: await pwHash(email, password)}; this.write(); this.setSession(uid);
+    const uid = 'u' + rid(); this.d.users[uid] = {uid, name, email, role: ADMIN_EMAILS.includes(email.toLowerCase()) ? 'admin' : 'student', roll, enrol, batch, createdAt: Date.now(), pw: await pwHash(email, password)}; this.write(); this.setSession(uid);
   },
   async completeProfile() {},
   async signOut() { this.setSession(null); },
@@ -147,14 +157,14 @@ const Fire = {
       catch (e) { toast(errMsg(e)); cb({uid: u.uid, email: u.email, incomplete: true}); }
     });
   },
-  async profileFor(user, {name, roll, batch}) {
-    const p = {name, email: user.email, role: ADMIN_EMAILS.includes((user.email || '').toLowerCase()) ? 'admin' : 'student', roll: roll || '', batch: batch || '', createdAt: Date.now()};
+  async profileFor(user, {name, roll, enrol, batch}) {
+    const p = {name, email: user.email, role: ADMIN_EMAILS.includes((user.email || '').toLowerCase()) ? 'admin' : 'student', roll: roll || '', enrol: enrol || '', batch: batch || '', createdAt: Date.now()};
     await this.fs.collection('users').doc(user.uid).set(p); return {uid: user.uid, ...p};
   },
   async signIn(email, pw) { await this.auth.signInWithEmailAndPassword(email, pw); },
-  async signUp({name, email, password, roll, batch}) {
+  async signUp({name, email, password, roll, enrol, batch}) {
     this.creating = true;
-    try { const c = await this.auth.createUserWithEmailAndPassword(email, password); const p = await this.profileFor(c.user, {name, roll, batch}); this.creating = false; this.cb(p); }
+    try { const c = await this.auth.createUserWithEmailAndPassword(email, password); const p = await this.profileFor(c.user, {name, roll, enrol, batch}); this.creating = false; this.cb(p); }
     finally { this.creating = false; }
   },
   async completeProfile(data) { const p = await this.profileFor(this.auth.currentUser, data); this.cb(p); },
@@ -238,7 +248,7 @@ const myGroup = u => u && GROUPS.find(g => (g.members || []).includes(u.uid));
 const groupTargeted = (a, g) => { const t = a.target; if (!t || t.type === 'all') return true; if (t.type === 'batch') return (g.batch || '').trim().toLowerCase() === (t.batch || '').trim().toLowerCase(); if (t.type === 'groups') return (t.groupIds || []).includes(g.id); if (t.type === 'students') return (g.members || []).some(id => (t.studentIds || []).includes(id)); return false; };
 /* whether an activity is allotted to student u: individual activities by target, micro-projects through u's group */
 const targets = (a, u) => { if (a.group) { const g = myGroup(u); return !!g && groupTargeted(a, g); } const t = a.target; return !t || t.type === 'all' || (t.type === 'batch' && (u.batch || '').trim().toLowerCase() === (t.batch || '').trim().toLowerCase()) || (t.type === 'students' && (t.studentIds || []).includes(u.uid)); };
-const targetLabel = a => { const t = a.target, w = a.group ? 'groups' : 'students'; return !t || t.type === 'all' ? 'All ' + w : t.type === 'batch' ? 'Batch ' + t.batch : t.type === 'groups' ? (t.groupIds || []).length + ' selected groups' : (t.studentIds || []).length + ' selected students'; };
+const targetLabel = a => { const t = a.target, w = a.group ? 'groups' : 'students'; return !t || t.type === 'all' ? 'All ' + w : t.type === 'batch' ? batchText(t.batch) : t.type === 'groups' ? (t.groupIds || []).length + ' selected groups' : (t.studentIds || []).length + ' selected students'; };
 /* this student's submission for each activity: their own, or their group's for a micro-project */
 async function mySubMap(as) {
   const [ind, grp] = await Promise.all([API.listSubmissions({studentId: ME.uid}), API.listSubmissions({member: ME.uid})]); const g = myGroup(ME); const m = {};
@@ -352,7 +362,7 @@ async function studentHome(main) {
   const g = myGroup(ME); const C = marksheetFor(ME, mine, Object.values(sm).filter(Boolean)).conv;
   const late = st.filter(x => x.st.k === 'late').length;
   main.innerHTML = `<div class="wrap">
-    <header class="vhead"><h1>Hello, ${esc((ME.name || 'student').split(' ')[0])}</h1>${ME.batch ? '' : '<p class="lede">Add your batch in <a href="#profile">My profile</a> so batch activities reach you.</p>'}</header>
+    <header class="vhead"><h1>Hello, ${esc((ME.name || 'student').split(' ')[0])}</h1>${ME.batch && ME.enrol ? '' : `<p class="lede">Add your ${[!ME.enrol && 'enrolment number', !ME.batch && 'batch'].filter(Boolean).join(' and ')} in <a href="#profile">My profile</a>.</p>`}</header>
     <div class="stats"><div class="stat"><b>${st.filter(x => ['todo', 'returned'].includes(x.st.k)).length}</b><span>To submit</span></div>${late ? `<div class="stat warn"><b>${late}</b><span>Deadline passed</span></div>` : ''}<div class="stat"><b>${st.filter(x => x.st.k === 'submitted').length}</b><span>Awaiting marks</span></div><a class="stat statlink" href="#marksheet"><b>${C.final}<small>/${FINAL_OUT_OF}</small></b><span>My marks ›</span></a></div>
     ${g ? `<a class="card strip" href="#mygroup"><span class="small muted">My group</span><b>${esc(g.name)}</b><span class="small muted strip-mp">${esc(groupMpText(g, 70))}</span><span class="go">›</span></a>` : ''}
     ${sec('', 'My activities', st.length ? `<div class="tasklist">${st.map(({a, s, st}) => `<div class="taskrow s-${st.k}"><div><h3>${esc(actTitle(a, g))}</h3><div class="meta">${kindChip(a)}${a.group ? '<span>Group work · individual marks</span>' : ''}${['todo', 'returned'].includes(st.k) ? `<span>${a.group ? '· ' : ''}${daysLeft(a)}</span>` : ''}${(a.attachments || []).length + (a.links || []).length ? `<span>· ${(a.attachments || []).length + (a.links || []).length} file${(a.attachments || []).length + (a.links || []).length === 1 ? '' : 's'}</span>` : ''}${isLate(a, s) ? '<span class="chip bad">Late</span>' : ''}</div>${taskWhen(a, st.k)}</div><div class="row"><span class="chip ${st.chip}">${esc(st.label)}</span>${st.k === 'upcoming' ? '' : `<a class="btn ${['todo', 'late', 'returned'].includes(st.k) ? 'primary' : ''}" href="#work-${esc(a.id)}">${st.k === 'todo' ? 'Submit' : st.k === 'late' ? 'Submit late' : st.k === 'returned' ? 'Resubmit' : 'View'}</a>`}</div></div>`).join('')}</div>`
@@ -542,7 +552,7 @@ async function assignView(main) {
       <div class="grid3" id="asMaxBox"><label class="f"><span class="req">Maximum marks</span><input type="number" id="asMax" min="1" max="100" value="10"></label></div>
       <div class="stack" id="asToBox" style="gap:8px"><span class="small" style="font-weight:600;color:var(--muted)">Allot to</span>
         <div class="row"><label class="row small"><input type="radio" name="asT" value="all" checked> <span id="asAllLbl"></span></label><label class="row small"><input type="radio" name="asT" value="batch"> <span id="asBatchLbl"></span></label><label class="row small"><input type="radio" name="asT" value="pick"> <span id="asPickLbl"></span></label></div>
-        <div id="asBatchBox" hidden><label class="f">Batch<input type="text" id="asBatch" list="asBatches" placeholder="e.g. CO5I-A"><datalist id="asBatches">${batches.map(b => `<option value="${esc(b)}">`).join('')}</datalist></label></div>
+        <div id="asBatchBox" hidden><label class="f">Batch<input type="text" id="asBatch" list="asBatches" placeholder="e.g. Batch-A"><datalist id="asBatches">${[...new Set([...BATCHES, ...batches])].map(b => `<option value="${esc(b)}">`).join('')}</datalist></label></div>
         <div id="asStuBox" hidden class="card" style="max-height:260px;overflow:auto;padding:10px">${studs.length ? studs.map(s => `<label class="row small" style="padding:3px 0"><input type="checkbox" data-stu="${esc(s.uid)}"> ${esc(s.roll ? s.roll + ' · ' : '')}${esc(s.name)} <span class="muted">${esc(s.batch || '')}</span></label>`).join('') : '<span class="muted small">No students have registered yet.</span>'}</div>
         <div id="asGrpBox" hidden class="card" style="max-height:260px;overflow:auto;padding:10px">${GROUPS.length ? GROUPS.map(g => `<label class="row small" style="padding:3px 0"><input type="checkbox" data-grp="${esc(g.id)}"> ${esc(g.name)} <span class="muted">${esc(g.batch || '')} · ${(g.members || []).length} members</span></label>`).join('') : '<span class="muted small">No groups yet. Form them under Groups and micro projects.</span>'}</div>
         <div id="asMpBox" class="stack" style="gap:8px" hidden></div></div>
@@ -561,7 +571,7 @@ async function assignView(main) {
     const d = dates[k] || {open: startDef, due: endDef}; $('#asOpen').value = d.open; $('#asDue').value = d.due; $('#asDatesFor').textContent = K.label; $('#asDueHint').hidden = k !== 'assignment'; showWhen();
     $('#asCatBox').hidden = k !== 'assignment'; (grp ? $('#asCatBox') : $('#asMaxBox')).after($('#asToBox')); // micro-project: ask for the groups and their micro projects first
     $('#asAllLbl').textContent = grp ? `All groups (${GROUPS.length})` : `Whole class: all students (${studs.length})`;
-    $('#asBatchLbl').textContent = grp ? 'Groups of one class / batch' : 'One class / batch'; $('#asPickLbl').textContent = grp ? 'Selected groups' : 'Selected students';
+    $('#asBatchLbl').textContent = grp ? 'Groups of one batch' : 'One batch'; $('#asPickLbl').textContent = grp ? 'Selected groups' : 'Selected students';
     const title = $('#asTitle'), inst = $('#asInst');
     if (k !== 'assignment' && (!title.value || title.value === lastDefault)) { title.value = K.title; inst.value = K.task; lastDefault = K.title; $$('[data-co]').forEach(x => x.checked = true); }
     if (k === 'assignment' && prevKind !== 'assignment' && title.value === lastDefault) { title.value = ''; inst.value = ''; $$('[data-co]').forEach(x => x.checked = false); }
@@ -752,8 +762,8 @@ async function studentsView(main) {
   $('#stClassPdf').onclick = () => marksheetPDF('class', list, 'download', D);
   $('#stAllPrint').onclick = () => marksheetPDF('student', list, 'print', D);
   $$('[data-print]').forEach(b => b.onclick = () => marksheetPDF('student', [list.find(u => u.uid === b.dataset.print)], 'print', D));
-  $('#stCsv').onclick = () => { const acts = D.as.filter(a => list.some(u => targets(a, u))); csvDownload('nis-sla-marksheet' + (fb ? '-' + fb : '') + '.csv', [['Roll', 'Name', 'Email', 'Batch', 'Group', ...acts.map(a => '[' + KINDS[kindOf(a)].label + '] ' + a.title + ' (/' + a.maxMarks + ')'), `Micro-project (${SCHEME.microproject})`, `Assignments (${SCHEME.assignment})`, `Course (${SCHEME.course})`, `Total (${SCHEME_TOTAL})`, `Final (${FINAL_OUT_OF})`],
-    ...rows.map(({u, M}) => [u.roll, u.name, u.email, u.batch, M.g?.name || '', ...acts.map(a => { const i = M.items.find(x => x.a.id === a.id); return !i ? 'NA' : i.graded ? i.marks : i.s ? i.s.status : 'not submitted'; }), M.conv.microproject, M.conv.assignment, M.conv.course, M.conv.total, M.conv.final])]); };
+  $('#stCsv').onclick = () => { const acts = D.as.filter(a => list.some(u => targets(a, u))); csvDownload('nis-sla-marksheet' + (fb ? '-' + fb : '') + '.csv', [['Roll', 'Enrolment No.', 'Name', 'Email', 'Batch', 'Group', ...acts.map(a => '[' + KINDS[kindOf(a)].label + '] ' + a.title + ' (/' + a.maxMarks + ')'), `Micro-project (${SCHEME.microproject})`, `Assignments (${SCHEME.assignment})`, `Course (${SCHEME.course})`, `Total (${SCHEME_TOTAL})`, `Final (${FINAL_OUT_OF})`],
+    ...rows.map(({u, M}) => [u.roll, u.enrol || '', u.name, u.email, u.batch, M.g?.name || '', ...acts.map(a => { const i = M.items.find(x => x.a.id === a.id); return !i ? 'NA' : i.graded ? i.marks : i.s ? i.s.status : 'not submitted'; }), M.conv.microproject, M.conv.assignment, M.conv.course, M.conv.total, M.conv.final])]); };
 }
 
 /* Admin: users and roles */
@@ -771,7 +781,7 @@ async function usersView(main) {
       <label class="f" style="flex-direction:row;align-items:center;gap:8px">Batch<select id="ufBatch"><option value="">All batches</option>${batches.map(b => `<option${b === f.batch ? ' selected' : ''}>${esc(b)}</option>`).join('')}</select></label>
       <span class="spacer" style="flex:1"></span><button class="btn" id="uRemoveSel" disabled>Remove selected</button></div>
     <div id="uConfirm" hidden></div>
-    <div class="tw"><table class="t"><thead><tr><th><input type="checkbox" id="uAll" aria-label="Select all shown users"></th><th>Name</th><th>Email</th><th>Roll</th><th>Batch</th><th class="num">Submissions</th><th>Role</th><th></th></tr></thead><tbody>${shown.map(u => { const me = u.uid === ME.uid; return `<tr><td>${me ? '' : `<input type="checkbox" data-sel="${esc(u.uid)}" aria-label="Select ${esc(u.name || u.email || '')}">`}</td><td>${esc(u.name || '')}</td><td class="small">${esc(u.email || '')}</td><td class="mono">${esc(u.roll || '')}</td><td>${esc(u.batch || '')}</td><td class="num">${subCount(u.uid) || ''}</td><td>${me ? roleChip(u.role) + ' <span class="small muted">(you)</span>' : `<select data-role="${esc(u.uid)}" aria-label="Role for ${esc(u.name || '')}">${ROLES.map(r => `<option${r === u.role ? ' selected' : ''}>${r}</option>`).join('')}</select>`}</td><td>${me ? '' : `<button class="btn sm ghost" data-remove="${esc(u.uid)}">Remove</button>`}</td></tr>`; }).join('') || '<tr><td colspan="8" class="muted">No users match this filter.</td></tr>'}</tbody></table></div>
+    <div class="tw"><table class="t"><thead><tr><th><input type="checkbox" id="uAll" aria-label="Select all shown users"></th><th>Name</th><th>Email</th><th>Roll</th><th>Enrolment No.</th><th>Batch</th><th class="num">Submissions</th><th>Role</th><th></th></tr></thead><tbody>${shown.map(u => { const me = u.uid === ME.uid; return `<tr><td>${me ? '' : `<input type="checkbox" data-sel="${esc(u.uid)}" aria-label="Select ${esc(u.name || u.email || '')}">`}</td><td>${esc(u.name || '')}</td><td class="small">${esc(u.email || '')}</td><td class="mono">${esc(u.roll || '')}</td><td class="mono">${esc(u.enrol || '')}</td><td>${esc(u.batch || '')}</td><td class="num">${subCount(u.uid) || ''}</td><td>${me ? roleChip(u.role) + ' <span class="small muted">(you)</span>' : `<select data-role="${esc(u.uid)}" aria-label="Role for ${esc(u.name || '')}">${ROLES.map(r => `<option${r === u.role ? ' selected' : ''}>${r}</option>`).join('')}</select>`}</td><td>${me ? '' : `<button class="btn sm ghost" data-remove="${esc(u.uid)}">Remove</button>`}</td></tr>`; }).join('') || '<tr><td colspan="9" class="muted">No users match this filter.</td></tr>'}</tbody></table></div>
     ${sec('Removed', 'Removed accounts', removed.length ? `<p class="small muted">These people are blocked from the app. Their profile, submissions and marks were deleted. <b>Remove permanently</b> also erases their name and details from this list; they stay blocked and cannot be allowed back. ${API.mode === 'firebase' ? 'To let someone register again with the same email, first delete their login in Firebase console → Authentication → Users.' : ''}</p>
       <div class="tw"><table class="t"><thead><tr><th>Name</th><th>Email</th><th>Roll</th><th>Batch</th><th>Removed</th><th></th></tr></thead><tbody>${removed.map(r => `<tr><td>${esc(r.name || '')}</td><td class="small">${esc(r.email || '')}</td><td class="mono">${esc(r.roll || '')}</td><td>${esc(r.batch || '')}</td><td class="small">${esc(fmtTime(r.removedAt))}</td><td><div class="row"><span class="btnpair"><button class="btn sm" data-restore="${esc(r.uid)}">Allow back</button><button class="btn sm del" data-erase="${esc(r.uid)}">Remove permanently</button></span></div></td></tr>`).join('')}</tbody></table></div>`
       : '<div class="empty">No removed accounts.</div>')}</div>`;
@@ -805,9 +815,10 @@ async function usersView(main) {
 async function profileView(main) {
   main.innerHTML = `<div class="wrap"><header class="vhead"><div class="eyebrow"><span>Account</span>${roleChip(ME.role)}</div><h1>My profile</h1><p class="lede">${esc(ME.email || '')}</p></header>
     <form class="card stack" id="pfEdit" novalidate><label class="f">Full name<input type="text" id="peName" value="${esc(ME.name || '')}"></label>
-    <div class="grid2"><label class="f">Roll number<input type="text" id="peRoll" value="${esc(ME.roll || '')}"></label><label class="f">Class / batch<input type="text" id="peBatch" value="${esc(ME.batch || '')}"></label></div>
+    <div class="grid2"><label class="f">Roll number<input type="text" id="peRoll" maxlength="20" value="${esc(ME.roll || '')}"></label><label class="f">Enrolment No.<input type="text" id="peEnrol" inputmode="numeric" maxlength="20" value="${esc(ME.enrol || '')}"></label></div>
+    ${batchField('pe', ME.batch)}
     <div class="row"><button class="btn primary" type="submit">Save</button><button class="btn" type="button" data-signout>Sign out</button></div></form></div>`;
-  $('#pfEdit').addEventListener('submit', async e => { e.preventDefault(); const p = {name: $('#peName').value.trim(), roll: $('#peRoll').value.trim(), batch: $('#peBatch').value.trim()}; if (!p.name) return toast('Enter your name.'); try { await API.updateUser(ME.uid, p); Object.assign(ME, p); paintUser(); toast('Profile saved.'); } catch (er) { toast(errMsg(er)); } });
+  $('#pfEdit').addEventListener('submit', async e => { e.preventDefault(); const p = {name: $('#peName').value.trim(), roll: $('#peRoll').value.trim(), enrol: $('#peEnrol').value.trim(), batch: batchValue('pe')}; if (!p.name) return toast('Enter your name.'); if (p.batch === null) return toast('Type your batch name.'); try { await API.updateUser(ME.uid, p); Object.assign(ME, p); paintUser(); toast('Profile saved.'); } catch (er) { toast(errMsg(er)); } });
 }
 
 /* ---------- navigation ---------- */
@@ -899,20 +910,22 @@ function authTab(t) {
 }
 const authErr = e => { const el = $('#authErr'); el.textContent = errMsg(e); el.hidden = false; $('#authOk').hidden = true; };
 $$('[data-authtab]').forEach(b => b.onclick = () => authTab(b.dataset.authtab));
+$$('[data-batchfor]').forEach(d => { d.innerHTML = batchField(d.dataset.batchfor); });
 $('#signinForm').addEventListener('submit', async e => {
   e.preventDefault(); const email = $('#inEmail').value.trim(), pw = $('#inPw').value; if (!email || !pw) return authErr({message: 'Enter your email and password.'});
   const b = $('#inBtn'); b.disabled = true; b.textContent = 'Signing in…';
   try { await API.signIn(email, pw); } catch (er) { authErr(er); } finally { b.disabled = false; b.textContent = 'Sign in'; }
 });
 $('#signupForm').addEventListener('submit', async e => {
-  e.preventDefault(); const data = {name: $('#upName').value.trim(), email: $('#upEmail').value.trim(), password: $('#upPw').value, roll: $('#upRoll').value.trim(), batch: $('#upBatch').value.trim()};
-  if (!data.name) return authErr({message: 'Enter your full name.'}); if (!data.email) return authErr({code: 'auth/invalid-email'}); if (data.password.length < 6) return authErr({code: 'auth/weak-password'});
+  e.preventDefault(); const data = {name: $('#upName').value.trim(), email: $('#upEmail').value.trim(), password: $('#upPw').value, roll: $('#upRoll').value.trim(), enrol: $('#upEnrol').value.trim(), batch: batchValue('up')};
+  if (!data.name) return authErr({message: 'Enter your full name.'}); if (!data.email) return authErr({code: 'auth/invalid-email'}); if (data.password.length < 6) return authErr({code: 'auth/weak-password'}); if (data.batch === null) return authErr({message: 'Type your batch name.'});
   const b = $('#upBtn'); b.disabled = true; b.textContent = 'Creating account…';
   try { await API.signUp(data); } catch (er) { authErr(er); } finally { b.disabled = false; b.textContent = 'Create account'; }
 });
 $('#profileForm').addEventListener('submit', async e => {
   e.preventDefault(); const name = $('#pfName').value.trim(); if (!name) return authErr({message: 'Enter your full name.'});
-  try { await API.completeProfile({name, roll: $('#pfRoll').value.trim(), batch: $('#pfBatch').value.trim()}); } catch (er) { authErr(er); }
+  const batch = batchValue('pf'); if (batch === null) return authErr({message: 'Type your batch name.'});
+  try { await API.completeProfile({name, roll: $('#pfRoll').value.trim(), enrol: $('#pfEnrol').value.trim(), batch}); } catch (er) { authErr(er); }
 });
 $('#forgotBtn').onclick = async () => {
   const email = $('#inEmail').value.trim(); if (!email) return authErr({message: 'Type your email above first, then choose Forgot password.'});

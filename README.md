@@ -59,7 +59,7 @@ or `python -m http.server 8000`. Then open the address it prints. Opening `index
 6. **Authentication → Settings → Authorized domains → Add domain:** `YOUR-GITHUB-USERNAME.github.io`.
 7. Open the site and **register with the admin email**. That account becomes admin.
 8. Ask teachers to register. In **Users and roles**, change their role to *teacher*.
-9. Share the link with students. They register with their name, roll number and batch (e.g. `CO5I-A`).
+9. Share the link with students. They register with their name, roll number, enrolment number and batch (Batch-A, Batch-B, Batch-C, or Other to type a name). The enrolment number fills the K-6 sheet.
 
 ## Publish on GitHub Pages
 

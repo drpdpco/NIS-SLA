@@ -9,9 +9,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="css/app.css?v=202612122134">
-<link rel="stylesheet" href="css/lms.css?v=202612122134">
-<link rel="stylesheet" href="css/theme.css?v=202612122134">
+<link rel="stylesheet" href="css/app.css?v=202612122155">
+<link rel="stylesheet" href="css/lms.css?v=202612122155">
+<link rel="stylesheet" href="css/theme.css?v=202612122155">
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)} body{margin:0} img{max-width:100%}</style>
 </head>
 <body>
@@ -39,14 +39,16 @@
       <label class="f">Full name<input type="text" id="upName" autocomplete="name" required></label>
       <label class="f">Email<input type="email" id="upEmail" autocomplete="username" required></label>
       <label class="f">Password (at least 6 characters)<input type="password" id="upPw" autocomplete="new-password" required minlength="6"></label>
-      <div class="grid2"><label class="f">Roll number<input type="text" id="upRoll" placeholder="e.g. 21"></label><label class="f">Class / batch<input type="text" id="upBatch" placeholder="e.g. CO5I-A"></label></div>
+      <div class="grid2"><label class="f">Roll number<input type="text" id="upRoll" placeholder="e.g. 21" maxlength="20"></label><label class="f">Enrolment No.<input type="text" id="upEnrol" inputmode="numeric" placeholder="e.g. 2400123456" maxlength="20"></label></div>
+      <div data-batchfor="up"></div>
       <button class="btn primary" type="submit" id="upBtn">Create account</button>
       <p class="small muted">New accounts start as students. Teachers register here too; the admin then gives them teacher access.</p>
     </form>
     <form id="profileForm" class="stack" novalidate hidden>
       <p>Finish setting up your account.</p>
       <label class="f">Full name<input type="text" id="pfName" required></label>
-      <div class="grid2"><label class="f">Roll number<input type="text" id="pfRoll"></label><label class="f">Class / batch<input type="text" id="pfBatch"></label></div>
+      <div class="grid2"><label class="f">Roll number<input type="text" id="pfRoll" maxlength="20"></label><label class="f">Enrolment No.<input type="text" id="pfEnrol" inputmode="numeric" maxlength="20"></label></div>
+      <div data-batchfor="pf"></div>
       <button class="btn primary" type="submit">Save and continue</button>
       <button class="linkbtn" type="button" data-signout>Sign out</button>
     </form>
@@ -84,15 +86,15 @@
 </aside>
 <div class="toast" id="toast" hidden></div>
 
-<script src="firebase-config.js?v=202612122134"></script>
+<script src="firebase-config.js?v=202612122155"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
-<script src="js/labs.js?v=202612122134"></script>
-<script src="js/course.js?v=202612122134"></script>
-<script src="js/k6.js?v=202612122134"></script>
-<script src="js/lms.js?v=202612122134"></script>
+<script src="js/labs.js?v=202612122155"></script>
+<script src="js/course.js?v=202612122155"></script>
+<script src="js/k6.js?v=202612122155"></script>
+<script src="js/lms.js?v=202612122155"></script>
 </body>
 </html>
