@@ -768,7 +768,7 @@ function renderNav() {
     return;
   }
   $('#side').innerHTML = `
-    <div class="navgroup"><div class="lbl">Teaching</div>${link('home', 'Dashboard') + link('assign', 'Allot activity') + link('groups', 'Groups') + link('students', 'Marksheets') + link('k6', 'K-6 format') + (ME.role === 'admin' ? link('users', 'Users') : '')}${link('catalog', 'Assignment & MP list')}${link('profile', 'My profile')}</div>`;
+    <div class="navgroup"><div class="lbl">Teaching</div>${link('home', 'Dashboard') + link('assign', 'Allot activity') + link('groups', 'Groups') + link('students', 'Marksheets') + link('k6', 'K-6 format') + (ME.role === 'admin' ? link('users', 'Users') : '')}${link('catalog', ME.role === 'admin' ? 'Assignment & MP list' : 'Micro-Project List')}${link('profile', 'My profile')}</div>`;
 }
 function closeMenu() { $('#side').classList.remove('open'); $('#scrim').classList.remove('open'); $('#menuBtn').setAttribute('aria-expanded', 'false'); }
 $('#menuBtn').onclick = () => { const o = !$('#side').classList.contains('open'); $('#side').classList.toggle('open', o); $('#scrim').classList.toggle('open', o); $('#menuBtn').setAttribute('aria-expanded', String(o)); };
