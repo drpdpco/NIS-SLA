@@ -263,19 +263,19 @@ async function catalogView(main) {
       <div class="grid2"><label class="f">Upload files: question paper, guidelines, format (up to ${MAX_FILES} files, 5 MB each)<input type="file" id="ceFiles" multiple accept="${FILE_ACCEPT}"></label><label class="f">Links, one per line<textarea id="ceLinks" rows="2" placeholder="https://drive.google.com/…">${esc((e.links || []).join('\n'))}</textarea></label></div>
       <div class="verdict bad" id="ceErr" hidden></div>
       <div class="row"><button class="btn primary" type="submit" id="ceSave">Save</button><button class="btn ghost" type="button" id="ceCancel">Cancel</button></div></form>`; };
+  const addBtn = kind => `<div class="row"><button class="btn primary" data-ceadd="${kind}">+ Add ${kind === 'assignment' ? 'assignment' : 'micro project'}</button></div>`; // at the end of each list
   const render = () => {
     main.innerHTML = `<div class="wrap"><header class="vhead"><div class="eyebrow"><span>${admin ? 'Administration' : 'Teaching'}</span></div><h1>${admin ? 'Assignment and micro-project list' : 'Micro-Project List'}</h1>
       <p class="lede hint">${admin ? 'Upload Assignment 1 to ' + ASSIGNMENTS_PLANNED + ' as you give them, and the micro projects, with question papers and guideline files. You can set the start and end for each assignment, or leave it to the teachers. Teachers see this list and allot assignments to their class and micro projects to student groups.' : 'Uploaded by the admin. Allot a micro project to a student group.'}</p>
-      ${admin ? `<div class="row"><button class="btn primary" id="ceAddA">Add assignment</button><button class="btn primary" id="ceAddM">Add micro project</button>${CATALOG_ITEMS.length ? `<button class="btn del" id="ceClear">Delete all ${CATALOG_ITEMS.length} items</button>` : ''}</div>` : ''}</header>
+      ${admin ? `<div class="row"><button class="btn primary" data-ceadd="assignment">Add assignment</button><button class="btn primary" data-ceadd="microproject">Add micro project</button>${CATALOG_ITEMS.length ? `<button class="btn del" id="ceClear">Delete all ${CATALOG_ITEMS.length} items</button>` : ''}</div>` : ''}</header>
       ${editing ? editorHtml() : ''}
-      ${admin ? sec('Individual activity', (n => `Assignments · ${n <= ASSIGNMENTS_PLANNED ? n + ' of ' + ASSIGNMENTS_PLANNED : n} uploaded`)(CATALOG_ITEMS.filter(i => i.kind === 'assignment').length), table('assignment')) + sec('Group activity', 'Micro projects', table('microproject'))
+      ${admin ? sec('Individual activity', (n => `Assignments · ${n <= ASSIGNMENTS_PLANNED ? n + ' of ' + ASSIGNMENTS_PLANNED : n} uploaded`)(CATALOG_ITEMS.filter(i => i.kind === 'assignment').length), table('assignment') + addBtn('assignment')) + sec('Group activity', 'Micro projects', table('microproject') + addBtn('microproject'))
         : table('microproject') /* teachers: micro projects only; they allot assignments from Allot activity */}</div>`;
     $$('[data-allot]').forEach(b => b.onclick = () => { assignPrefill = 'cat:' + b.dataset.allot; location.hash = '#assign'; });
     $$('[data-allotmp]').forEach(b => b.onclick = () => { newGroupMp = b.dataset.allotmp; location.hash = '#groups'; });
     if (!admin) return;
     const blank = kind => ({id: null, kind, no: (Math.max(0, ...CATALOG_ITEMS.filter(i => i.kind === kind).map(i => +i.no || 0)) + 1), title: '', description: '', co: [], marks: KINDS[kind].marks, lab: '', attachments: [], links: []});
-    $('#ceAddA').onclick = () => { editing = blank('assignment'); removed = []; render(); $('#ceForm').scrollIntoView({block: 'start'}); };
-    $('#ceAddM').onclick = () => { editing = blank('microproject'); removed = []; render(); $('#ceForm').scrollIntoView({block: 'start'}); };
+    $$('[data-ceadd]').forEach(b => b.onclick = () => { editing = blank(b.dataset.ceadd); removed = []; render(); $('#ceForm').scrollIntoView({block: 'start'}); });
     $$('[data-cedit]').forEach(b => b.onclick = () => { const i = CATALOG_ITEMS.find(x => x.id === b.dataset.cedit); editing = {...i, attachments: [...(i.attachments || [])], links: [...(i.links || [])]}; removed = []; render(); $('#ceForm').scrollIntoView({block: 'start'}); });
     $$('[data-cdel]').forEach(b => twoStep(b, 'Confirm delete', async () => { await API.deleteCatalog(b.dataset.cdel); await refreshCatalog(); toast('Removed from the list. Activities already allotted are not affected.'); render(); }));
     if ($('#ceClear')) twoStep($('#ceClear'), `Confirm: delete all ${CATALOG_ITEMS.length} assignments and micro projects`, async () => {
