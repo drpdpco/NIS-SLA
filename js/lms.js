@@ -473,12 +473,36 @@ async function teacherHome(main) {
     <div class="stats"><div class="stat"><b>${as.length}</b><span>Activities allotted</span></div><div class="stat${pending.length ? ' warn' : ''}"><b>${pending.length}</b><span>Waiting for evaluation</span></div><div class="stat"><b>${GROUPS.length}</b><span>Groups</span></div><div class="stat"><b>${studs.length}</b><span>Students</span></div></div>
     ${sec('Evaluate', 'Waiting for evaluation', pending.length ? `<div class="tw"><table class="t"><thead><tr><th>Student / group</th><th>Activity</th><th>Submitted</th><th></th></tr></thead><tbody>${pending.sort((x, y) => x.submittedAt - y.submittedAt).map(s => { const a = as.find(x => x.id === s.assignmentId); return a ? `<tr><td>${s.groupId ? `<span class="chip">Group</span> ${esc(s.groupName || '')}` : esc(s.roll ? s.roll + ' · ' : '') + esc(s.studentName || '')}<br><span class="small muted">${esc(s.batch || '')}</span></td><td>${kindChip(a)} ${esc(a.title)}</td><td class="small">${esc(fmtTime(s.submittedAt))}${isLate(a, s) ? ' <span class="chip bad">Late</span>' : ''}</td><td><div class="row" style="flex-wrap:nowrap"><a class="btn sm primary" href="#review-${esc(a.id)}" data-pick="${esc(s.groupId || s.studentId)}">Evaluate</a><button class="btn sm del" data-delsub="${esc(s.id)}">Delete</button></div></td></tr>` : ''; }).join('')}</tbody></table></div>` : '<div class="empty">Nothing waiting. New submissions appear here.</div>')}
     ${sec('Activities', 'All allotted activities', `<label class="row small"><input type="checkbox" id="mineOnly" ${mineOnly ? 'checked' : ''}> Show only activities I allotted</label>
-      ${list.length ? `<div class="tw"><table class="t"><thead><tr><th>Activity</th><th>Allotted to</th><th>Start and end</th><th class="num">Submitted</th><th class="num">Evaluated</th></tr></thead><tbody>${list.map(a => { const tg = a.group ? GROUPS.filter(g => groupTargeted(a, g)).length : studs.filter(u => targets(a, u)).length; const ss = subs.filter(s => s.assignmentId === a.id); return `<tr><td><b>${esc(a.title)}</b><br><span class="small muted">${kindChip(a)} ${coChips(a.co)} · ${esc(a.createdByName || '')}</span><div class="row actrow"><a class="btn sm" href="#review-${esc(a.id)}">Open and evaluate</a>${a.group ? `<a class="btn sm" href="#sessions-${esc(a.id)}">Attendance (${(a.sessions || []).length})</a>` : ''}<button class="btn sm del" data-del="${esc(a.id)}">Delete activity</button></div></td><td class="small">${esc(targetLabel(a))}<br><span class="muted">${tg} ${a.group ? 'groups' : 'students'}</span></td><td class="small">${a.openAt ? 'Opens ' + esc(fmtWhen(a.openAt)) + '<br>Ends ' : ''}${esc(fmtDue(a))}${notOpen(a) ? ' <span class="chip">Not open yet</span>' : overdue(a) ? ' <span class="chip bad">Passed</span>' : ''}</td><td class="num">${ss.filter(s => s.status !== 'returned').length}/${tg}</td><td class="num">${ss.filter(s => s.status === 'graded').length}</td></tr>`; }).join('')}</tbody></table></div>` : '<div class="empty">No activities yet. Start with <a href="#assign">Allot an activity</a>.</div>'}`)}
+      ${list.length ? `<div class="tw"><table class="t"><thead><tr><th>Activity</th><th>Allotted to</th><th>Start and end</th><th class="num">Submitted</th><th class="num">Evaluated</th></tr></thead><tbody>${list.map(a => { const tg = a.group ? GROUPS.filter(g => groupTargeted(a, g)).length : studs.filter(u => targets(a, u)).length; const ss = subs.filter(s => s.assignmentId === a.id); return `<tr><td><b>${esc(a.title)}</b><br><span class="small muted">${kindChip(a)} ${coChips(a.co)} · ${esc(a.createdByName || '')}</span><div class="row actrow"><a class="btn sm" href="#review-${esc(a.id)}">Open and evaluate</a>${a.group ? `<a class="btn sm" href="#sessions-${esc(a.id)}">Attendance (${(a.sessions || []).length})</a>` : ''}<button class="btn sm del" data-del="${esc(a.id)}">Delete activity</button></div></td><td class="small">${esc(targetLabel(a))}<br><span class="muted">${tg} ${a.group ? 'groups' : 'students'}</span></td><td class="small">${a.openAt ? 'Opens ' + esc(fmtWhen(a.openAt)) + '<br>Ends ' : ''}${esc(fmtDue(a))}${notOpen(a) ? ' <span class="chip">Not open yet</span>' : overdue(a) ? ' <span class="chip bad">Passed</span>' : ''}<div class="row actrow"><button class="btn sm" data-dates="${esc(a.id)}">Edit date and time</button></div></td><td class="num">${ss.filter(s => s.status !== 'returned').length}/${tg}</td><td class="num">${ss.filter(s => s.status === 'graded').length}</td></tr>`; }).join('')}</tbody></table></div>` : '<div class="empty">No activities yet. Start with <a href="#assign">Allot an activity</a>.</div>'}`)}
   </div>`;
   $('#mineOnly').onchange = e => { store.set('mineOnly', e.target.checked); route(); };
   $$('[data-pick]').forEach(b => b.addEventListener('click', () => { pickStudent = b.dataset.pick; }));
+  $$('[data-dates]').forEach(b => b.onclick = () => editDates(b.closest('tr'), as.find(a => a.id === b.dataset.dates)));
   $$('[data-del]').forEach(b => twoStep(b, 'Confirm: delete activity and all its submissions', async () => { await API.deleteAssignment(b.dataset.del); toast('Activity and its submissions deleted.'); route(); }));
   $$('[data-delsub]').forEach(b => twoStep(b, 'Confirm delete', async () => { await API.deleteSubmission(b.dataset.delsub); toast('Submission deleted. It can be submitted again.'); route(); }));
+}
+
+/* the chosen start and end in words, e.g. "Submit up to 21 Dec 2026, 10:30 am" */
+const whenHtml = w => w.error ? `<span>${esc(w.error)}</span>` : `<span>Opens <b>${esc(fmtWhen(w.openAt))}</b></span><span>Submit up to <b>${esc(fmtWhen(w.dueAt))}</b></span><span>After that: marked <b>Late</b></span>`;
+
+/* Teacher dashboard: change an activity's start and end in a row under it (one at a time) */
+function editDates(tr, a) {
+  const open = $('#datesRow'), same = open?.dataset.id === a.id; open?.remove(); if (same) return;
+  const row = document.createElement('tr'); row.id = 'datesRow'; row.dataset.id = a.id;
+  row.innerHTML = `<td colspan="${tr.children.length}"><form class="stack datesform" novalidate><b>Date and time of submission: ${esc(a.title)}</b>
+    <div class="grid2"><label class="f">Start: opens for students<input type="datetime-local" id="dtOpen" value="${toLocalInput(a.openAt || a.createdAt)}"></label><label class="f">End: submission deadline<input type="datetime-local" id="dtDue" value="${esc(dueInput(a))}"></label></div>
+    <div class="indiv" id="dtWhen" aria-live="polite"></div>
+    <div class="row"><button class="btn primary" type="submit" id="dtSave">Save</button><button class="btn ghost" type="button" id="dtCancel">Cancel</button></div></form></td>`;
+  tr.after(row);
+  const read = () => readWindow($('#dtOpen').value, $('#dtDue').value), show = () => { $('#dtWhen').innerHTML = whenHtml(read()); };
+  $('#dtOpen').oninput = $('#dtDue').oninput = show; show(); $('#dtDue').focus(); row.scrollIntoView({block: 'nearest'});
+  $('#dtCancel').onclick = () => row.remove();
+  row.querySelector('form').addEventListener('submit', async e => {
+    e.preventDefault(); const w = read(); if (w.error) return toast(w.error);
+    const b = $('#dtSave'), y = scrollY; b.disabled = true;
+    try { await API.updateAssignment(a.id, w); toast('Saved. Students can submit up to ' + fmtWhen(w.dueAt) + '.'); if (!row.isConnected) return; await teacherHome($('#view')); scrollTo(0, y); }
+    catch (er) { toast(errMsg(er)); b.disabled = false; }
+  });
 }
 
 /* Teacher: allot an activity */
@@ -516,8 +540,7 @@ async function assignView(main) {
       <div class="verdict bad" id="asErr" hidden></div>
       <div class="row"><button class="btn primary" type="submit" id="asBtn">Allot activity</button><a class="btn ghost" href="#home">Cancel</a></div>
     </form></div>`;
-  /* the chosen start and end in words, e.g. "Submit up to 21 Dec 2026, 10:30 am" */
-  const showWhen = () => { const w = readWindow($('#asOpen').value, $('#asDue').value); $('#asWhen').innerHTML = w.error ? `<span>${esc(w.error)}</span>` : `<span>Opens <b>${esc(fmtWhen(w.openAt))}</b></span><span>Submit up to <b>${esc(fmtWhen(w.dueAt))}</b></span><span>After that: marked <b>Late</b></span>`; };
+  const showWhen = () => { $('#asWhen').innerHTML = whenHtml(readWindow($('#asOpen').value, $('#asDue').value)); };
   ['#asOpen', '#asDue'].forEach(q => $(q).addEventListener('input', showWhen)); showWhen();
   let lastDefault = '';
   const setKind = k => {
