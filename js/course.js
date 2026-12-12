@@ -26,17 +26,17 @@ const MP_LIST = [
 ];
 /* The admin's list of assignments and micro projects (Firestore "catalog"), cached after sign-in. */
 let CATALOG_ITEMS = [], catalogLoaded = false;
-async function refreshCatalog() { try { CATALOG_ITEMS = (await API.listCatalog()).sort((a, b) => String(a.kind).localeCompare(String(b.kind)) || (+a.no || 0) - (+b.no || 0) || String(a.title).localeCompare(String(b.title))); } catch { CATALOG_ITEMS = []; } catalogLoaded = true; return CATALOG_ITEMS; }
+async function refreshCatalog() { try { CATALOG_ITEMS = (await API.listCatalog()).sort((a, b) => String(a.kind).localeCompare(String(b.kind)) || (+a.no || 0) - (+b.no || 0) || String(a.title).localeCompare(String(b.title))); catalogLoaded = true; } catch {} return CATALOG_ITEMS; } // if it fails, keep what we have and try again on the next page
 const mpId = x => typeof x === 'number' || /^\d+$/.test(String(x)) ? 'mp-' + String(x).padStart(2, '0') : String(x || '');
 /* a micro project by list id (or the old number): the admin's entry, else the built-in list */
 const mpItem = x => { if (!x || x === 'custom') return null; const id = mpId(x); const c = CATALOG_ITEMS.find(i => i.id === id && i.kind === 'microproject'); return c ? {...c, n: c.no, co: c.co || [], lab: c.lab || ''} : null; };
-const mpShort = (x, len = 70) => { const m = mpItem(x); return m ? 'MP ' + (m.no ?? '') + ': ' + (m.title.length > len ? m.title.slice(0, len) + '…' : m.title) : 'Not allotted'; };
+const mpShort = (x, len = 70) => { const m = mpItem(x); return m ? 'MP ' + (m.no ?? '') + ': ' + (m.title.length > len ? m.title.slice(0, len) + '…' : m.title) : 'Micro project not allotted yet'; };
 const BUILTIN_LIST = () => [
   ...TASKS.filter(t => t.g === 'Assignments').map((t, i) => ['asg-' + t.id, {kind: 'assignment', no: i + 1, title: t.title, description: t.task, co: t.co, marks: 10, lab: t.id}]),
   ...BANK.map((b, i) => ['asg-' + b.id, {kind: 'assignment', no: 8 + i, title: b.t.length > 100 ? b.t.slice(0, 97) + '…' : b.t, description: b.t, co: [b.co], marks: 10, lab: ''}]),
   ...MP_LIST.map(m => [mpId(m.n), {kind: 'microproject', no: m.n, title: m.title, description: '', co: m.co, marks: 25, lab: m.lab}])];
 /* the activity title a student sees: for a micro-project, the micro project allotted to their group */
-const actTitle = (a, g, len = 120) => a.group && g && g.mp ? groupMpText(g, len) : a.title;
+const actTitle = (a, g, len = 120) => a.group && g && (g.mp === 'custom' || mpItem(g.mp)) ? groupMpText(g, len) : a.title;
 const groupMpText = (g, len = 90) => !g ? 'Not in a group' : g.mp === 'custom' ? (g.mpTitle || 'Custom micro project') : mpShort(g.mp, len);
 
 /* Three kinds of activity the teacher allots. */

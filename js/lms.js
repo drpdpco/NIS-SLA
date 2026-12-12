@@ -225,7 +225,10 @@ CATALOG.forEach(c => { if (c.link === undefined) c.link = c.id; });
 const catalogItem = id => CATALOG.find(c => c.id === id);
 /* micro-project groups (formed by the teacher), cached after sign-in */
 let GROUPS = [], groupsLoaded = false;
-async function refreshGroups() { try { GROUPS = (await API.listGroups()).sort((a, b) => String(a.batch).localeCompare(String(b.batch)) || String(a.name).localeCompare(String(b.name), undefined, {numeric: true})); } catch { GROUPS = []; } groupsLoaded = true; return GROUPS; }
+async function refreshGroups() { try { GROUPS = (await API.listGroups()).sort((a, b) => String(a.batch).localeCompare(String(b.batch)) || String(a.name).localeCompare(String(b.name), undefined, {numeric: true})); } catch { GROUPS = []; } groupsLoaded = true;
+  /* a micro project added to the list after this student signed in: load the list again */
+  const g = !isStaff(ME) && catalogLoaded && myGroup(ME); if (g && g.mp && g.mp !== 'custom' && !mpItem(g.mp)) await refreshCatalog();
+  return GROUPS; }
 const myGroup = u => u && GROUPS.find(g => (g.members || []).includes(u.uid));
 /* which groups a micro-project activity reaches: all groups, groups of one batch, or selected groups */
 const groupTargeted = (a, g) => { const t = a.target; if (!t || t.type === 'all') return true; if (t.type === 'batch') return (g.batch || '').trim().toLowerCase() === (t.batch || '').trim().toLowerCase(); if (t.type === 'groups') return (t.groupIds || []).includes(g.id); if (t.type === 'students') return (g.members || []).some(id => (t.studentIds || []).includes(id)); return false; };
