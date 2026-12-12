@@ -336,6 +336,8 @@ function routeAt(t) { clearTimeout(openTimer); const d = t - Date.now(), h = loc
 const daysLeft = a => { if (!a.due) return ''; if (overdue(a)) return 'deadline passed'; const d = Math.round((new Date(a.due + 'T00:00:00') - new Date(today() + 'T00:00:00')) / 864e5); return d < 0 ? 'deadline passed' : d === 0 ? 'due today' : d === 1 ? '1 day left' : d + ' days left'; };
 
 /* Student dashboard */
+/* the dates of one activity, shown just below it in the student's list */
+const taskWhen = (a, k) => `<div class="taskwhen">${a.openAt ? `<span>${notOpen(a) ? 'Opens' : 'Opened'} <b>${esc(fmtWhen(a.openAt))}</b></span>` : ''}<span>Submit up to <b>${esc(fmtDue(a))}</b></span>${['todo', 'late', 'upcoming'].includes(k) ? '<span>After that: marked <b>Late</b></span>' : ''}</div>`;
 async function studentHome(main) {
   loading(main, 'your activities'); await refreshGroups();
   const as = await API.listAssignments();
@@ -349,7 +351,7 @@ async function studentHome(main) {
     <header class="vhead"><h1>Hello, ${esc((ME.name || 'student').split(' ')[0])}</h1>${ME.batch ? '' : '<p class="lede">Add your batch in <a href="#profile">My profile</a> so batch activities reach you.</p>'}</header>
     <div class="stats"><div class="stat"><b>${st.filter(x => ['todo', 'returned'].includes(x.st.k)).length}</b><span>To submit</span></div>${late ? `<div class="stat warn"><b>${late}</b><span>Deadline passed</span></div>` : ''}<div class="stat"><b>${st.filter(x => x.st.k === 'submitted').length}</b><span>Awaiting marks</span></div><a class="stat statlink" href="#marksheet"><b>${C.final}<small>/${FINAL_OUT_OF}</small></b><span>My marks ›</span></a></div>
     ${g ? `<a class="card strip" href="#mygroup"><span class="small muted">My group</span><b>${esc(g.name)}</b><span class="small muted strip-mp">${esc(groupMpText(g, 70))}</span><span class="go">›</span></a>` : ''}
-    ${sec('', 'My activities', st.length ? `<div class="tasklist">${st.map(({a, s, st}) => `<div class="taskrow s-${st.k}"><div><h3>${esc(actTitle(a, g))}</h3><div class="meta">${kindChip(a)}${a.group ? '<span>Group work · individual marks ·</span>' : ''}<span>${st.k === 'upcoming' ? `<b>Opens ${esc(fmtWhen(a.openAt))}</b> · ` : ''}Due ${esc(fmtDue(a))}${['todo', 'returned'].includes(st.k) ? ' · ' + daysLeft(a) : ''}</span>${(a.attachments || []).length + (a.links || []).length ? `<span>· ${(a.attachments || []).length + (a.links || []).length} file${(a.attachments || []).length + (a.links || []).length === 1 ? '' : 's'}</span>` : ''}${isLate(a, s) ? '<span class="chip bad">Late</span>' : ''}</div></div><div class="row"><span class="chip ${st.chip}">${esc(st.label)}</span>${st.k === 'upcoming' ? '' : `<a class="btn ${['todo', 'late', 'returned'].includes(st.k) ? 'primary' : ''}" href="#work-${esc(a.id)}">${st.k === 'todo' ? 'Submit' : st.k === 'late' ? 'Submit late' : st.k === 'returned' ? 'Resubmit' : 'View'}</a>`}</div></div>`).join('')}</div>`
+    ${sec('', 'My activities', st.length ? `<div class="tasklist">${st.map(({a, s, st}) => `<div class="taskrow s-${st.k}"><div><h3>${esc(actTitle(a, g))}</h3><div class="meta">${kindChip(a)}${a.group ? '<span>Group work · individual marks</span>' : ''}${['todo', 'returned'].includes(st.k) ? `<span>${a.group ? '· ' : ''}${daysLeft(a)}</span>` : ''}${(a.attachments || []).length + (a.links || []).length ? `<span>· ${(a.attachments || []).length + (a.links || []).length} file${(a.attachments || []).length + (a.links || []).length === 1 ? '' : 's'}</span>` : ''}${isLate(a, s) ? '<span class="chip bad">Late</span>' : ''}</div>${taskWhen(a, st.k)}</div><div class="row"><span class="chip ${st.chip}">${esc(st.label)}</span>${st.k === 'upcoming' ? '' : `<a class="btn ${['todo', 'late', 'returned'].includes(st.k) ? 'primary' : ''}" href="#work-${esc(a.id)}">${st.k === 'todo' ? 'Submit' : st.k === 'late' ? 'Submit late' : st.k === 'returned' ? 'Resubmit' : 'View'}</a>`}</div></div>`).join('')}</div>`
       : `<div class="empty">No activities allotted to you yet. They appear here when your teacher allots them.</div>`)}
   </div>`;
   routeAt(nextOpen);
@@ -523,7 +525,8 @@ async function assignView(main) {
   const MPS = CATALOG_ITEMS.filter(i => i.kind === 'microproject');
   main.innerHTML = `<div class="wrap"><header class="vhead"><div class="eyebrow"><a href="#home">Teacher dashboard</a><span>›</span><span>Allot</span></div><h1>Allot an activity</h1><p class="lede hint">Choose the type, set the deadline and maximum marks, and choose who receives it. Students submit by the deadline you set.</p></header>
     <form class="card stack" id="asForm" novalidate>
-      <div class="stack" style="gap:6px"><span class="small" style="font-weight:600;color:var(--muted)">Activity type</span><div class="kindpick">${Object.entries(KINDS).filter(([k]) => k !== 'microproject').concat([['microproject', KINDS.microproject]]).sort((x, y) => ['microproject', 'assignment', 'course'].indexOf(x[0]) - ['microproject', 'assignment', 'course'].indexOf(y[0])).map(([k, K]) => `<label class="kindopt"><input type="radio" name="asKind" value="${k}" ${k === kind ? 'checked' : ''}><b>${K.label}</b><span class="small muted">${K.who}</span></label>`).join('')}</div></div>
+      <div class="stack" style="gap:6px"><span class="small" style="font-weight:600;color:var(--muted)">Activity type</span><div class="kindpick">${Object.entries(KINDS).filter(([k]) => k !== 'microproject').concat([['microproject', KINDS.microproject]]).sort((x, y) => ['microproject', 'assignment', 'course'].indexOf(x[0]) - ['microproject', 'assignment', 'course'].indexOf(y[0])).map(([k, K]) => `<div class="kindcell"><label class="kindopt"><input type="radio" name="asKind" value="${k}" ${k === kind ? 'checked' : ''}><b>${K.label}</b><span class="small muted">${K.who}</span></label><div class="kindwhen" data-when="${k}" aria-live="polite"></div></div>`).join('')}</div></div>
+      <div class="stack" style="gap:6px"><span class="small" style="font-weight:600;color:var(--muted)">Dates for <span id="asDatesFor"></span></span><div class="grid2"><label class="f"><span class="req">Start: opens for students</span><input type="datetime-local" id="asOpen"></label><label class="f"><span class="req">End: submission deadline</span><input type="datetime-local" id="asDue"></label></div><span class="small muted" id="asDueHint"></span></div>
       <div id="asCatBox" class="stack" style="gap:6px"><label class="f"><span class="req">Assignment from the list</span><select id="asCat">${LIST.length ? '<option value="">Choose an assignment…</option>' : ''}${LIST.map(i => `<option value="cat:${esc(i.id)}">${esc(String(i.no ?? ''))}. ${esc(short(i.title, 110))}${(i.attachments || []).length ? ' (' + i.attachments.length + ' file' + (i.attachments.length === 1 ? '' : 's') + ')' : ''}</option>`).join('')}<option value="">Other: write my own</option></select></label>
         ${LIST.length ? '' : `<span class="small muted">The assignment list is empty. ${ME.role === 'admin' ? 'Upload it under <a href="#catalog">Assignment and micro-project list</a>.' : 'The admin uploads it under Assignment and micro-project list.'}</span>`}</div>
       <label class="f"><span class="req">Title</span><input type="text" id="asTitle" maxlength="160"></label>
@@ -532,8 +535,7 @@ async function assignView(main) {
         <div class="grid2"><label class="f">Files: PDF, Word, PPT, Excel, images, ZIP (up to ${MAX_FILES} files, 5 MB each)<input type="file" id="asFiles" multiple accept="${FILE_ACCEPT}"></label><label class="f">Links, one per line (Google Drive, YouTube, website)<textarea id="asLinks" rows="2" placeholder="https://drive.google.com/…"></textarea></label></div>
         <div class="small muted" id="asFileInfo"></div></div>
       <div class="stack" style="gap:6px"><span class="small" style="font-weight:600;color:var(--muted)">Course outcomes covered</span><div class="row">${Object.keys(CO).map(c => `<label class="row small" title="${esc(CO[c])}"><input type="checkbox" data-co="${c}"> ${c}</label>`).join('')}</div></div>
-      <div class="grid3"><label class="f"><span class="req">Start: opens for students</span><input type="datetime-local" id="asOpen" value="${startDef}"></label><label class="f"><span class="req">End: submission deadline</span><input type="datetime-local" id="asDue" value="${endDef}"></label><label class="f"><span class="req">Maximum marks</span><input type="number" id="asMax" min="1" max="100" value="10"></label></div>
-      <div class="indiv" id="asWhen" aria-live="polite"></div><span class="small muted" id="asDueHint"></span>
+      <div class="grid3" id="asMaxBox"><label class="f"><span class="req">Maximum marks</span><input type="number" id="asMax" min="1" max="100" value="10"></label></div>
       <div class="stack" id="asToBox" style="gap:8px"><span class="small" style="font-weight:600;color:var(--muted)">Allot to</span>
         <div class="row"><label class="row small"><input type="radio" name="asT" value="all" checked> <span id="asAllLbl"></span></label><label class="row small"><input type="radio" name="asT" value="batch"> <span id="asBatchLbl"></span></label><label class="row small"><input type="radio" name="asT" value="pick"> <span id="asPickLbl"></span></label></div>
         <div id="asBatchBox" hidden><label class="f">Batch<input type="text" id="asBatch" list="asBatches" placeholder="e.g. CO5I-A"><datalist id="asBatches">${batches.map(b => `<option value="${esc(b)}">`).join('')}</datalist></label></div>
@@ -543,12 +545,17 @@ async function assignView(main) {
       <div class="verdict bad" id="asErr" hidden></div>
       <div class="row"><button class="btn primary" type="submit" id="asBtn">Allot activity</button><a class="btn ghost" href="#home">Cancel</a></div>
     </form></div>`;
-  const showWhen = () => { $('#asWhen').innerHTML = whenHtml(readWindow($('#asOpen').value, $('#asDue').value)); };
-  ['#asOpen', '#asDue'].forEach(q => $(q).addEventListener('input', showWhen)); showWhen();
+  const dates = {}; // each activity type keeps its own start and end, shown just below it
+  const showWhen = () => {
+    dates[kind] = {open: $('#asOpen').value, due: $('#asDue').value};
+    $$('[data-when]').forEach(el => { const d = dates[el.dataset.when]; el.innerHTML = d ? whenHtml(readWindow(d.open, d.due)) : '<span>Dates not set yet</span>'; });
+  };
+  ['#asOpen', '#asDue'].forEach(q => $(q).addEventListener('input', showWhen));
   let lastDefault = '';
   const setKind = k => {
     const prevKind = kind; kind = k; const K = KINDS[k], grp = k === 'microproject';
-    $('#asCatBox').hidden = k !== 'assignment'; (grp ? $('#asCatBox') : $('#asDueHint')).after($('#asToBox')); // micro-project: ask for the groups and their micro projects first
+    const d = dates[k] || {open: startDef, due: endDef}; $('#asOpen').value = d.open; $('#asDue').value = d.due; $('#asDatesFor').textContent = K.label; $('#asDueHint').hidden = k !== 'assignment'; showWhen();
+    $('#asCatBox').hidden = k !== 'assignment'; (grp ? $('#asCatBox') : $('#asMaxBox')).after($('#asToBox')); // micro-project: ask for the groups and their micro projects first
     $('#asAllLbl').textContent = grp ? `All groups (${GROUPS.length})` : `Whole class: all students (${studs.length})`;
     $('#asBatchLbl').textContent = grp ? 'Groups of one class / batch' : 'One class / batch'; $('#asPickLbl').textContent = grp ? 'Selected groups' : 'Selected students';
     const title = $('#asTitle'), inst = $('#asInst');
