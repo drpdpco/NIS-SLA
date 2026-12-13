@@ -71,6 +71,8 @@ const BUILTIN_LIST = () => [
   ...MP_LIST.map(m => [mpId(m.n), {kind: 'microproject', no: m.n, title: m.title, description: m.d || '', co: m.co, marks: 25, lab: m.lab}])];
 /* the activity title a student sees: for a micro-project, the micro project allotted to their group */
 const actTitle = (a, g, len = 120) => a.group && g && (g.mp === 'custom' || mpItem(g.mp)) ? groupMpText(g, len) : a.title;
+/* students see the group's micro project only while a micro-project activity is allotted to the group (has = there is one) */
+const mpShown = (g, has) => g && !has ? {...g, mp: '', mpTitle: ''} : g;
 const groupMpText = (g, len = 90) => !g ? 'Not in a group' : g.mp === 'custom' ? (g.mpTitle || 'Custom micro project') : mpShort(g.mp, len);
 
 /* Three kinds of activity the teacher allots. */
@@ -129,7 +131,7 @@ async function myGroupView(main) {
 }
 async function groupDetail(main, g, staff) {
   const [as, subs] = await Promise.all([API.listAssignments(), API.listSubmissions(staff ? {} : {member: ME.uid})]);
-  const mp = mpItem(g.mp); const mine = as.filter(a => a.group && groupTargeted(a, g));
+  const mine = as.filter(a => a.group && groupTargeted(a, g)); if (!staff) g = mpShown(g, mine.length); const mp = mpItem(g.mp);
   main.innerHTML = `<div class="wrap">
     <header class="vhead"><div class="eyebrow">${staff ? '<a href="#groups">Groups</a><span>›</span>' : '<span>My group</span>'}${mp ? coChips(mp.co) : ''}<span class="chip">${esc(g.batch || 'No batch')}</span></div>
       <h1>${esc(g.name)}</h1>
@@ -201,7 +203,7 @@ async function groupsView(main) {
       const guide = staffUsers.find(u => u.uid === editing.guide);
       const data = {name: editing.name.trim(), batch: editing.batch.trim(), members: editing.members, memberInfo: info, mp: editing.mp === 'custom' ? 'custom' : (editing.mp ? mpId(editing.mp) : ''), mpTitle: editing.mp === 'custom' ? editing.mpTitle.trim() : '', guide: editing.guide || '', guideName: guide ? (guide.name || guide.email) : '', updatedAt: Date.now(), createdAt: editing.createdAt || Date.now()};
       const b = $('#geSave'); b.disabled = true;
-      try { await API.saveGroup(editing.id, data); await refreshGroups(); toast('Group saved.'); editing = null; route(); } catch (er) { fail(errMsg(er)); b.disabled = false; }
+      try { await API.saveGroup(editing.id, data); await refreshGroups(); toast(data.mp && !as.some(a => a.group && groupTargeted(a, {...data, id: editing.id})) ? 'Group saved. Students see the micro project after you allot it under Allot activity.' : 'Group saved.'); editing = null; route(); } catch (er) { fail(errMsg(er)); b.disabled = false; }
     });
   };
   render();
@@ -410,7 +412,7 @@ async function marksheetView(main, uid) {
       <p class="lede">${u.roll ? 'Roll ' + esc(u.roll) + ' · ' : ''}${u.enrol ? 'Enrolment No. ' + esc(u.enrol) + ' · ' : ''}${u.batch ? esc(batchText(u.batch)) + ' · ' : ''}${M.g ? esc(M.g.name) : 'Not in a group'}</p>
       <div class="row"><button class="btn primary" id="msPrint">Print marksheet</button><button class="btn" id="msPdf">Download PDF</button></div></header>
     <div class="stats"><div class="stat"><b>${M.conv.final}/${FINAL_OUT_OF}</b><span>Final marks</span></div><div class="stat"><b>${M.conv.total}/${SCHEME_TOTAL}</b><span>Total before conversion</span></div><div class="stat"><b>${T.all.submitted}/${T.all.count}</b><span>Activities submitted</span></div><div class="stat"><b>${T.all.submitted - T.all.graded}</b><span>Awaiting evaluation</span></div></div>
-    ${sec('Group activity', 'Micro-project', `${M.g ? `<p class="small">${esc(M.g.name)} · ${esc(groupMpText(M.g, 140))}</p>` : ''}${tbl(M.mp, ['Activity', 'Deadline', 'Status', 'AI used', 'Sessions attended', 'Attendance Marks', 'Submission Marks', 'Total Marks'], i => { const [ses, am, sm] = mpParts(i); return `<tr><td>${esc(actTitle(i.a, M.g))}</td><td class="small">${esc(fmtDue(i.a))}</td><td>${st(i)}</td><td class="small">${esc(aiText(i.s))}</td><td class="small">${esc(ses)}</td><td class="num">${esc(am)}</td><td class="num">${esc(sm)}</td><td class="num"><b>${marksCell(i)}</b></td></tr>`; })}
+    ${sec('Group activity', 'Micro-project', `${M.g ? `<p class="small">${esc(M.g.name)} · ${esc(groupMpText(mpShown(M.g, M.mp.length), 140))}</p>` : ''}${tbl(M.mp, ['Activity', 'Deadline', 'Status', 'AI used', 'Sessions attended', 'Attendance Marks', 'Submission Marks', 'Total Marks'], i => { const [ses, am, sm] = mpParts(i); return `<tr><td>${esc(actTitle(i.a, M.g))}</td><td class="small">${esc(fmtDue(i.a))}</td><td>${st(i)}</td><td class="small">${esc(aiText(i.s))}</td><td class="small">${esc(ses)}</td><td class="num">${esc(am)}</td><td class="num">${esc(sm)}</td><td class="num"><b>${marksCell(i)}</b></td></tr>`; })}
       <p class="small muted hint">The micro project is a group activity, but each member is marked individually: marks for the practical sessions attended plus the marks for their part in the group's submission.</p>`)}
     ${sec('Individual activity', 'Assignments', tbl(M.asg, ['Assignment', 'COs', 'Deadline', 'Status', 'AI used', 'Marks'], i => `<tr><td>${esc(i.a.title)}</td><td>${coChips(i.a.co)}</td><td class="small">${esc(fmtDue(i.a))}</td><td>${st(i)}</td><td class="small">${esc(aiText(i.s))}</td><td class="num">${marksCell(i)}</td></tr>`))}
     ${sec('Individual activity', 'Online courses', tbl(M.crs, ['Activity', 'Course and platform', 'Certificate', 'Status', 'Marks'], i => `<tr><td>${esc(i.a.title)}</td><td class="small">${i.s ? esc((i.s.courseName || '') + (i.s.platform ? ' · ' + i.s.platform : '')) : '—'}</td><td class="small">${i.s && safeUrl(i.s.certUrl) ? `<a href="${esc(safeUrl(i.s.certUrl))}" target="_blank" rel="noopener noreferrer">View</a>` : esc(i.s?.certId || '—')}</td><td>${st(i)}</td><td class="num">${marksCell(i)}</td></tr>`))}
@@ -474,7 +476,7 @@ function pdfSignatures(doc, y, labels) {
 const subDate = i => i.s?.submittedAt ? fmtDate(isoLocal(new Date(i.s.submittedAt))) + (i.late ? ' (late)' : '') : '-';
 function studentSheet(doc, M) {
   const u = M.u, T = M.totals; let y = pdfHeader(doc, 'Marksheet');
-  y = pdfInfo(doc, y, [['Student name', u.name || ''], ['Roll number', u.roll || '-'], ['Enrolment No.', u.enrol || '-'], ['Batch', u.batch || '-'], ['Email', u.email || '-'], ['Micro-project group', M.g ? M.g.name + (M.g.memberInfo?.length ? ' (' + M.g.memberInfo.map(m => m.name).join(', ') + ')' : '') : 'Not in a group'], ['Micro project', M.g ? clip(groupMpText(M.g, 400), 220) : '-'], ['Guide', M.g?.guideName || '-']]);
+  y = pdfInfo(doc, y, [['Student name', u.name || ''], ['Roll number', u.roll || '-'], ['Enrolment No.', u.enrol || '-'], ['Batch', u.batch || '-'], ['Email', u.email || '-'], ['Micro-project group', M.g ? M.g.name + (M.g.memberInfo?.length ? ' (' + M.g.memberInfo.map(m => m.name).join(', ') + ')' : '') : 'Not in a group'], ['Micro project', M.g ? clip(groupMpText(mpShown(M.g, M.mp.length), 400), 220) : '-'], ['Guide', M.g?.guideName || '-']]);
   y = pdfSection(doc, y, 'A. Micro-project (group activity, individual evaluation)');
   y = pdfTable(doc, y, ['#', 'Activity', 'Submitted', 'Status', 'AI tools used', 'Sessions attended', 'Attend. marks', 'Submis. marks', 'Total'], M.mp.map((i, n) => [n + 1, clip(actTitle(i.a, M.g, 200), 90), subDate(i), statusWord(i), clip(aiText(i.s), 40), ...mpParts(i), marksCell(i)]), {0: {cellWidth: 7}, 2: {cellWidth: 22}, 3: {cellWidth: 19}, 4: {cellWidth: 26}, 5: {cellWidth: 18, halign: 'center'}, 6: {cellWidth: 15, halign: 'right'}, 7: {cellWidth: 15, halign: 'right'}, 8: {cellWidth: 15, halign: 'right', fontStyle: 'bold'}});
   y = pdfSection(doc, y, 'B. Assignments (individual activity)');
