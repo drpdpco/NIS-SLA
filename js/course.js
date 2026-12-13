@@ -1,29 +1,63 @@
 /* NIS-SLA: activity types, micro-project list and groups, AI declaration, marksheets (PDF and print).
    Loaded before lms.js; functions here run only after sign-in, so they may use lms.js globals. */
 
-/* The department's micro-project list (lab = a matching lab page in this app, if any). */
+/* The department's micro-project list, from NIS-MP.xlsx (d = points for students; lab = a matching lab page in this app, if any).
+   MP_LIST_ID changes with the list: the admin is then offered "Replace the list" once. */
+const MP_LIST_ID = '2026-12-13';
 const MP_LIST = [
   {n: 1, co: ['CO3', 'CO4'], lab: 'mp-audio', title: 'Implement communication system using steganography. Encrypt audio file and message using any cryptography technique.'},
   {n: 2, co: ['CO3', 'CO4'], lab: 'mp-image', title: 'Implement communication system using steganography. Encrypt image and message using any cryptography technique.'},
   {n: 3, co: ['CO3', 'CO5'], lab: 'mp-clientserver', title: 'Implement Client/Server communication using cryptography tools in laboratory.'},
-  {n: 4, co: ['CO3'], lab: 'mp-twotech', title: 'User A wants to send message to user B securely on network. (i) Select any two techniques to encrypt message and implement both. (ii) Evaluate result of implementation and compare complexity of both techniques. (iii) Prepare report.'},
-  {n: 5, co: ['CO1', 'CO2'], lab: 'mp-mfa', title: 'Prepare admin level report of company who wants to allocate fixed system to each employee for authentic access to maintain security. (i) Explain various single level authentication methods. (ii) Apply the weakness and security threats to this problem. (iii) Suggest multi-factor authentication. (iv) Compare impact of single and multi-factor authentication.'},
+  {n: 4, co: ['CO3'], lab: 'mp-twotech', title: 'User A wants to send message to user B securely on network.', d: 'i. Select any two techniques to encrypt message and implement both the techniques.\nii. Evaluate result of implementation and compare complexity of both techniques.\niii. Prepare report.'},
+  {n: 5, co: ['CO1', 'CO2'], lab: 'mp-mfa', title: 'Prepare admin level report of company who wants to allocate fixed system to each employee for authentic access to maintain security.', d: 'i. Explain various single level authentication methods available to access the system.\nii. Apply the weakness and security threats to this problem.\niii. Suggest multi-factor authentication for given problem situation.\niv. Compare impact of single and multi-factor authentication on given situation.'},
   {n: 6, co: ['CO3'], lab: 'a-signature', title: 'Explain the role of digital signatures in verifying authenticity and integrity in a communication system.'},
   {n: 7, co: ['CO3', 'CO5'], lab: 'a-email', title: 'Illustrate the use of cryptography in securing email communication.'},
-  {n: 8, co: ['CO3'], lab: 'a-caesar', title: 'Encrypt the message "HELLO PDPOLY" using a Caesar cipher with a shift of 3. Write a C program to implement Caesar cipher technique to perform encryption and decryption of text.'},
+  {n: 8, co: ['CO3'], lab: 'a-caesar', title: 'Encrypt the message "HELLO PDPOLY" using a Caesar cipher with a shift of 3.', d: 'Write a C program to implement Caesar cipher technique to perform encryption and decryption of text.'},
   {n: 9, co: ['CO3'], lab: 'a-algos', title: 'Describe algorithms for symmetric and asymmetric cryptography.'},
   {n: 10, co: ['CO1', 'CO4'], lab: 'a-attacks', title: 'Explain the difference between active and passive security attacks. Provide examples of each.'},
   {n: 11, co: ['CO2'], lab: 'a-access', title: 'Compare and contrast DAC, MAC, and RBAC in terms of security, flexibility, and ease of use.'},
   {n: 12, co: ['CO3', 'CO5'], lab: 'mp-cert', title: 'Create Digital Certificate using any suitable application.'},
   {n: 13, co: ['CO3'], lab: 'a-caesar', title: 'Prepare a report on substitution cipher techniques.'},
-  {n: 14, co: ['CO3'], lab: 'mp-twotech', title: 'Performance evaluation of Transposition techniques (Simple columnar and Rail Fence technique). Implement simple columnar transposition encryption technique to perform encryption of text using C.'},
+  {n: 14, co: ['CO3'], lab: 'mp-twotech', title: 'Performance evaluation of Transposition techniques (Simple columnar and Rail Fence technique).', d: 'Implement simple columnar transposition encryption technique to perform encryption of text using C.'},
   {n: 15, co: ['CO1', 'CO5'], lab: '', title: 'Report on Cloud security: essential characteristics, service model, deployment model, cloud specific security threats.'},
-  {n: 16, co: ['CO1', 'CO3'], lab: 'a-algos', title: 'Write a detailed report on Diffie-Hellman key exchange algorithm, implementation, application in cryptography, and man-in-the-middle attack. Write a C program to implement Diffie-Hellman key exchange algorithm to perform encryption of text.'},
+  {n: 16, co: ['CO1', 'CO3'], lab: 'a-algos', title: 'Write a C program to implement Diffie-Hellman key exchange algorithm to perform encryption of text.'},
   {n: 17, co: ['CO4', 'CO5'], lab: 'a-email', title: 'Write a detailed report on network security and email security.'},
-  {n: 18, co: ['CO2'], lab: '', title: 'Write a utility using C/Shell programming to create strong password authentication (password should be more than 8 characters, and a combination of digits, letters and special characters #, %, &, @).'},
+  {n: 18, co: ['CO2'], lab: '', title: 'Write a utility using C/Shell programming to create strong password authentication (password should be more than 8 characters, and combination of digits, letters and special characters #, %, &, @).'},
   {n: 19, co: ['CO3'], lab: 'mp-twotech', title: 'Implement Rail Fence encryption technique to perform encryption of text using C.'},
-  {n: 20, co: ['CO3'], lab: '', title: 'Implement Vernam cipher encryption technique to perform encryption of text using C.'}
+  {n: 20, co: ['CO3'], lab: '', title: 'Implement Vernam cipher encryption technique to perform encryption of text using C.'},
+  {n: 21, co: ['CO3'], lab: '', title: 'Generate Public and Private Key Pair using any tool.'},
+  {n: 22, co: ['CO4', 'CO5'], lab: '', title: 'Write a detailed report on firewall on all operating systems.'},
+  {n: 23, co: ['CO2'], lab: '', title: 'Implement three level password authentication system.'},
+  {n: 24, co: ['CO3'], lab: '', title: 'Write a report on Encryption and Decryption using Diffie-Hellman algorithm.'}
 ];
+/* Replacing the saved list with MP_LIST: a saved micro project on the same topic is updated in place (same id), so its group,
+   COs, marks and files stay. The rest are removed, except those allotted to a group. */
+const mpWords = t => new Set((String(t).toLowerCase().replace(/rail\s*fence/g, 'railfence').match(/[a-z0-9]+/g) || []).filter(w => w.length > 1));
+const mpFull = i => i.title + ' ' + (i.description && i.description !== i.title ? i.description : '');
+const mpAlike = (a, b) => { const A = mpWords(a), B = mpWords(b); let k = 0; for (const w of A) if (B.has(w)) k++; return {dice: 2 * k / (A.size + B.size || 1), part: k / (Math.min(A.size, B.size) || 1), least: Math.min(A.size, B.size)}; };
+function mpListPlan(saved, groups) {
+  const pairs = [];
+  for (const m of MP_LIST) for (const o of saved) {
+    const t = mpAlike(m.title + ' ' + (m.d || ''), mpFull(o)), same = +o.no === m.n;
+    if (t.dice >= 0.93 || (t.part >= 0.95 && t.least >= 8) || (same && (t.dice >= 0.85 || t.part >= 0.95))) pairs.push({m, o, score: t.dice + (same ? 0.05 : 0)});
+  }
+  const byNew = new Map(), usedOld = new Set();
+  pairs.sort((a, b) => b.score - a.score).forEach(p => { if (!byNew.has(p.m.n) && !usedOld.has(p.o.id)) { byNew.set(p.m.n, p.o); usedOld.add(p.o.id); } });
+  const groupsOf = o => groups.filter(g => mpId(g.mp) === o.id).map(g => g.name), rest = saved.filter(o => !usedOld.has(o.id));
+  const rows = MP_LIST.map(m => ({m, o: byNew.get(m.n) || null}));
+  const changed = rows.filter(({m, o}) => o && (o.title !== m.title || (o.description || '') !== (m.d || '') || +o.no !== m.n));
+  return {rows, added: rows.filter(r => !r.o), changed, keep: rest.filter(o => groupsOf(o).length), drop: rest.filter(o => !groupsOf(o).length), groupsOf};
+}
+async function replaceMpList(progress) {
+  await refreshCatalog(); const saved = CATALOG_ITEMS.filter(i => i.kind === 'microproject'), P = mpListPlan(saved, await API.listGroups());
+  const usual = saved.map(o => +o.marks).filter(Boolean), marks = usual.sort((a, b) => usual.filter(x => x === b).length - usual.filter(x => x === a).length)[0] || KINDS.microproject.marks;
+  const total = P.rows.length + P.keep.length + P.drop.length; let n = 0; const step = () => progress(++n, total), now = Date.now();
+  const store1 = ({id, ...o}, patch) => API.saveCatalog(id || null, {kind: 'microproject', due: '', lab: '', attachments: [], links: [], createdAt: now, ...o, ...patch, updatedAt: now});
+  for (const {m, o} of P.rows) { step(); await store1(o || {}, {no: m.n, title: m.title, description: m.d || '', co: o?.co?.length ? o.co : m.co, marks: +o?.marks || marks}); }
+  for (const [i, o] of P.keep.entries()) { step(); await store1(o, {no: MP_LIST.length + 1 + i}); }
+  for (const o of P.drop) { step(); await API.deleteCatalog(o.id); }
+  await API.saveSetting('lists', {mpList: MP_LIST_ID}); await refreshCatalog(); return P;
+}
 /* The admin's list of assignments and micro projects (Firestore "catalog"), cached after sign-in. */
 let CATALOG_ITEMS = [], catalogLoaded = false;
 async function refreshCatalog() { try { CATALOG_ITEMS = (await API.listCatalog()).sort((a, b) => String(a.kind).localeCompare(String(b.kind)) || (+a.no || 0) - (+b.no || 0) || String(a.title).localeCompare(String(b.title))); catalogLoaded = true; } catch {} return CATALOG_ITEMS; } // if it fails, keep what we have and try again on the next page
@@ -34,7 +68,7 @@ const mpShort = (x, len = 70) => { const m = mpItem(x); return m ? 'MP ' + (m.no
 const BUILTIN_LIST = () => [
   ...TASKS.filter(t => t.g === 'Assignments').map((t, i) => ['asg-' + t.id, {kind: 'assignment', no: i + 1, title: t.title, description: t.task, co: t.co, marks: 10, lab: t.id}]),
   ...BANK.map((b, i) => ['asg-' + b.id, {kind: 'assignment', no: 8 + i, title: b.t.length > 100 ? b.t.slice(0, 97) + '…' : b.t, description: b.t, co: [b.co], marks: 10, lab: ''}]),
-  ...MP_LIST.map(m => [mpId(m.n), {kind: 'microproject', no: m.n, title: m.title, description: '', co: m.co, marks: 25, lab: m.lab}])];
+  ...MP_LIST.map(m => [mpId(m.n), {kind: 'microproject', no: m.n, title: m.title, description: m.d || '', co: m.co, marks: 25, lab: m.lab}])];
 /* the activity title a student sees: for a micro-project, the micro project allotted to their group */
 const actTitle = (a, g, len = 120) => a.group && g && (g.mp === 'custom' || mpItem(g.mp)) ? groupMpText(g, len) : a.title;
 const groupMpText = (g, len = 90) => !g ? 'Not in a group' : g.mp === 'custom' ? (g.mpTitle || 'Custom micro project') : mpShort(g.mp, len);
@@ -244,6 +278,14 @@ async function catalogView(main) {
   const admin = ME.role === 'admin';
   const canEdit = kind => admin || kind === 'microproject'; // teachers edit the micro projects, only the admin edits the assignments (same in firestore.rules)
   let editing = null, removed = [];
+  let offer = admin && await API.getSetting('lists').then(x => x?.mpList !== MP_LIST_ID, () => false);
+  const offerHtml = () => {
+    const P = mpListPlan(CATALOG_ITEMS.filter(i => i.kind === 'microproject'), GROUPS); if (!P.added.length && !P.changed.length && !P.drop.length) return '';
+    const names = (label, l) => l.length ? `<div class="small"><b>${label} (${l.length}):</b><ul class="mpdiff">${l.map(x => `<li>${x}</li>`).join('')}</ul></div>` : '';
+    return `<div class="card stack" id="mpOffer"><h2>New micro-project list: ${MP_LIST.length} micro projects</h2><span class="small muted">From your file NIS-MP.xlsx. ${P.rows.length - P.added.length} match the present list and stay with their groups, COs, marks and files; their number and wording are updated.</span>
+      ${names('Added', P.added.map(({m}) => m.n + '. ' + esc(m.title)))}${names('Removed', P.drop.map(o => esc(o.no + '. ' + short(o.title, 120))))}${names('Not in the file, but kept because a group has it', P.keep.map(o => esc(short(o.title, 120) + ' (' + P.groupsOf(o).join(', ') + ')')))}
+      <div class="row"><button class="btn primary" id="mpReplace">Replace the list</button></div></div>`;
+  };
   const fileCount = i => (i.attachments || []).length + (i.links || []).length;
   const table = kind => {
     const list = CATALOG_ITEMS.filter(i => i.kind === kind);
@@ -269,9 +311,12 @@ async function catalogView(main) {
     main.innerHTML = `<div class="wrap"><header class="vhead"><div class="eyebrow"><span>${admin ? 'Administration' : 'Teaching'}</span></div><h1>${admin ? 'Assignment and micro-project list' : 'Micro-Project List'}</h1>
       <p class="lede hint">${admin ? 'Upload Assignment 1 to ' + ASSIGNMENTS_PLANNED + ' as you give them, and the micro projects, with question papers and guideline files. You can set the start and end for each assignment, or leave it to the teachers. Teachers see this list and allot assignments to their class and micro projects to student groups.' : 'Add, edit or delete micro projects. All teachers share this list. Allot them to groups from Allot activity.'}</p>
       ${admin ? `<div class="row"><button class="btn primary" data-ceadd="assignment">Add assignment</button><button class="btn primary" data-ceadd="microproject">Add micro project</button>${CATALOG_ITEMS.length ? `<button class="btn del" id="ceClear">Delete all ${CATALOG_ITEMS.length} items</button>` : ''}</div>` : ''}</header>
-      ${editing ? editorHtml() : ''}
+      ${editing ? editorHtml() : offer ? offerHtml() : ''}
       ${admin ? sec('Individual activity', (n => `Assignments · ${n <= ASSIGNMENTS_PLANNED ? n + ' of ' + ASSIGNMENTS_PLANNED : n} uploaded`)(CATALOG_ITEMS.filter(i => i.kind === 'assignment').length), table('assignment') + addBtn('assignment')) + sec('Group activity', 'Micro projects', table('microproject') + addBtn('microproject'))
         : table('microproject') + addBtn('microproject') /* teachers: micro projects only; they allot assignments from Allot activity */}</div>`;
+    if ($('#mpReplace')) twoStep($('#mpReplace'), 'Confirm: replace the list', async () => {
+      const b = $('#mpReplace'); await replaceMpList((n, of) => { b.textContent = `Saving ${n} of ${of}…`; }); await refreshGroups(); offer = false; render(); toast('The micro-project list is replaced. Teachers can see it now.');
+    });
     $$('[data-allot]').forEach(b => b.onclick = () => { assignPrefill = 'cat:' + b.dataset.allot; location.hash = '#assign'; });
     const blank = kind => ({id: null, kind, no: (Math.max(0, ...CATALOG_ITEMS.filter(i => i.kind === kind).map(i => +i.no || 0)) + 1), title: '', description: '', co: [], marks: KINDS[kind].marks, lab: '', attachments: [], links: []});
     $$('[data-ceadd]').forEach(b => b.onclick = () => { editing = blank(b.dataset.ceadd); removed = []; render(); $('#ceForm').scrollIntoView({block: 'start'}); });
@@ -292,6 +337,8 @@ async function catalogView(main) {
     $('#ceForm').addEventListener('submit', async ev => {
       ev.preventDefault(); keep(); const err = $('#ceErr'); const fail = m => { err.textContent = m; err.hidden = false; };
       if (!editing.title.trim()) return fail('Enter a title.');
+      const plain = t => String(t).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ''), twin = CATALOG_ITEMS.find(i => i.kind === editing.kind && i.id !== editing.id && plain(i.title) === plain(editing.title));
+      if (twin) return fail('This is already in the list as number ' + twin.no + '.');
       if (!(+editing.no >= 1)) return fail('Enter a number of 1 or more.');
       if (!(+editing.marks >= 1 && +editing.marks <= 100)) return fail('Default marks must be between 1 and 100.');
       if (!editing.co.length) return fail('Tick at least one course outcome.');
