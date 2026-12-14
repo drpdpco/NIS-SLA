@@ -31,14 +31,17 @@ function k6CourseCode(S, M, extra) {
   return '';
 }
 
-/* one row per student of the batch, sorted by enrolment number, then roll number */
+/* K-6 order: by exam seat number once it is filled in; students without a seat number come after them, by roll number */
+const k6Cmp = (a, b) => { const x = String(a || '').trim(), y = String(b || '').trim(); return (x ? 0 : 1) - (y ? 0 : 1) || x.localeCompare(y, undefined, {numeric: true}); };
+const k6Order = (a, b) => k6Cmp(a.seat, b.seat) || k6Cmp(a.roll, b.roll) || a.name.localeCompare(b.name);
+/* one row per student of the batch, in K-6 order */
 function k6Rows(S, D, X, batch) {
   const studs = D.users.filter(u => u.role === 'student' && (!batch || (u.batch || '').trim() === batch));
   return studs.map(u => {
     const M = marksheetFor(u, D.as, D.subs), C = M.conv, x = X[u.uid] || {};
     const pending = M.items.filter(i => !i.graded).length;
     return {u, M, roll: u.roll || '', enrol: x.enrol || u.enrol || '', seat: x.seat || '', name: x.name || u.name || '', mp: C.microproject, asg: C.assignment, crs: C.course, code: k6CourseCode(S, M, x), total: C.total, final: C.final, pending, hasCourse: M.crs.length > 0};
-  }).sort((a, b) => (a.enrol ? 0 : 1) - (b.enrol ? 0 : 1) || String(a.enrol).localeCompare(String(b.enrol), undefined, {numeric: true}) || String(a.roll).localeCompare(String(b.roll), undefined, {numeric: true}) || a.name.localeCompare(b.name));
+  }).sort(k6Order);
 }
 async function k6Load() {
   const [D, s, x] = await Promise.all([loadMarkData(), API.getSetting('k6').catch(() => null), API.getSetting('k6students').catch(() => null)]);
@@ -64,7 +67,7 @@ async function k6View(main) {
         ${noCode ? `<div class="verdict idle">${noCode} student${noCode === 1 ? '' : 's'} completed a course but it is not matched to NIS-1, NIS-2 or NIS-3. Choose the course column below.</div>` : ''}
         <div class="row"><button class="btn primary" id="k6Print" ${rows.length ? '' : 'disabled'}>Print K-6</button><button class="btn" id="k6Pdf" ${rows.length ? '' : 'disabled'}>Download K-6 (PDF)</button><button class="btn" id="k6Xlsx" ${rows.length ? '' : 'disabled'}>Download K-6 (Excel)</button></div></header>
       ${sec('Students', `${rows.length} student${rows.length === 1 ? '' : 's'}`, rows.length ? `<div class="tw"><table class="t"><thead><tr><th>Roll</th><th>Enrolment No</th><th>Exam Seat No</th><th>Name of the student</th><th class="num">Micro-project (${SCHEME.microproject})</th><th class="num">Assignments (${SCHEME.assignment})</th><th>Course (${SCHEME.course})</th><th class="num">Total (${SCHEME_TOTAL})</th><th class="num">SLA (${FINAL_OUT_OF})</th><th>Evaluation</th></tr></thead><tbody>
-        ${rows.map(r => `<tr><td class="mono">${esc(r.roll)}</td><td><input type="text" inputmode="numeric" data-k6="enrol" data-uid="${esc(r.u.uid)}" value="${esc(r.enrol)}" style="width:130px" aria-label="${esc('Enrolment number of ' + r.name)}"></td><td><input type="text" data-k6="seat" data-uid="${esc(r.u.uid)}" value="${esc(r.seat)}" style="width:100px" aria-label="${esc('Exam seat number of ' + r.name)}"></td>
+        ${rows.map(r => `<tr data-k6row="${esc(r.u.uid)}"><td class="mono">${esc(r.roll)}</td><td><input type="text" inputmode="numeric" data-k6="enrol" data-uid="${esc(r.u.uid)}" value="${esc(r.enrol)}" style="width:130px" aria-label="${esc('Enrolment number of ' + r.name)}"></td><td><input type="text" data-k6="seat" data-uid="${esc(r.u.uid)}" value="${esc(r.seat)}" style="width:100px" aria-label="${esc('Exam seat number of ' + r.name)}"></td>
           <td>${esc(r.name)}${r.name !== r.u.name ? `<br><span class="small muted">In the app: ${esc(r.u.name || '')}</span>` : ''}</td><td class="num">${n2(r.mp)}</td><td class="num">${n2(r.asg)}</td>
           <td class="small">${r.hasCourse ? `<b>${n2(r.crs)}</b> in <select data-k6="course" data-uid="${esc(r.u.uid)}" aria-label="${esc('Course column for ' + r.name)}"><option value="">Choose…</option>${S.courses.map(c => `<option value="${esc(c.code)}"${r.code === c.code ? ' selected' : ''}>${esc(k6CourseLabel(c))}</option>`).join('')}</select>` : '<span class="muted">No course allotted</span>'}</td>
           <td class="num">${n2(r.total)}</td><td class="num"><b>${n2(r.final)}</b>${r.final < +S.minMarks ? ' <span class="chip bad">Below ' + esc(String(S.minMarks)) + '</span>' : ''}</td><td>${r.pending ? `<span class="chip bad">${r.pending} pending</span>` : '<span class="chip ok">Complete</span>'}</td></tr>`).join('')}</tbody></table></div>
@@ -82,15 +85,19 @@ async function k6View(main) {
         <div class="row"><button class="btn primary" type="submit">Save sheet details</button></div></form>`)}
     </div>`;
     $('#k6Batch').onchange = e => { store.set('batchFilter', e.target.value); render(); };
-    const gen = mode => k6PDF(mode, S, rows, fb, pend);
+    const now = () => k6Rows(S, D, X, fb); // with the numbers typed since the page was drawn
+    const gen = mode => k6PDF(mode, S, now(), fb, pend);
     $('#k6Print').onclick = () => gen('print'); $('#k6Pdf').onclick = () => gen('download');
-    $('#k6Xlsx').onclick = async e => { const b = e.target; b.disabled = true; b.textContent = 'Preparing…'; try { await k6Excel(S, rows, fb, pend); } catch (er) { toast(errMsg(er)); } b.disabled = false; b.textContent = 'Download K-6 (Excel)'; };
+    $('#k6Xlsx').onclick = async e => { const b = e.target; b.disabled = true; b.textContent = 'Preparing…'; try { await k6Excel(S, now(), fb, pend); } catch (er) { toast(errMsg(er)); } b.disabled = false; b.textContent = 'Download K-6 (Excel)'; };
     /* enrolment, seat and course column: save shortly after typing */
     const timers = {};
     $$('[data-k6]').forEach(i => i.addEventListener(i.tagName === 'SELECT' ? 'change' : 'input', () => {
       const uid = i.dataset.uid, f = i.dataset.k6, v = i.value.trim(); X[uid] = {...(X[uid] || {}), [f]: v};
       clearTimeout(timers[uid + f]); timers[uid + f] = setTimeout(async () => { try { await API.saveSetting('k6students', {students: {[uid]: {[f]: v}}}); if (f === 'course') render(); } catch (er) { toast('Not saved: ' + errMsg(er)); } }, f === 'course' ? 0 : 600);
     }));
+    /* put the rows in order when the user leaves the boxes, not while typing down the column */
+    const reorder = () => { const tr = Object.fromEntries($$('[data-k6row]').map(x => [x.dataset.k6row, x])); for (const r of now()) tr[r.u.uid]?.parentNode.append(tr[r.u.uid]); };
+    $$('[data-k6="seat"]').forEach(i => i.addEventListener('blur', () => setTimeout(() => { if (i.isConnected && !document.activeElement?.dataset?.k6) reorder(); }, 0)));
     $('#k6File').onchange = async e => { const f = e.target.files[0]; if (!f) return; const out = $('#k6ImpOut'); out.textContent = 'Reading the file…';
       try { const r = await k6Import(f, D, X, fb); X = r.X; render(); $('#k6ImpOut').innerHTML = r.report; } catch (er) { out.textContent = errMsg(er); } };
     $('#k6Form').addEventListener('submit', async ev => {
