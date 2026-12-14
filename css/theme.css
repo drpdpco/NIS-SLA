@@ -168,6 +168,7 @@ table.t #datesRow:hover td{background:transparent}
 .taskwhen{display:flex;flex-wrap:wrap;gap:2px 14px;margin-top:6px;font-size:.82rem;color:var(--muted)}
 .taskwhen b{color:var(--accent);font-weight:600}
 .taskrow.s-late .taskwhen b{color:var(--bad)}
+.k6state .chip{white-space:nowrap;margin:1px 0}
 .mpdiff{margin:4px 0 0;padding-left:20px;display:grid;gap:2px}
 /* allot form: which micro project for each group */
 .mppick{display:grid;gap:8px}

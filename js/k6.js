@@ -34,13 +34,16 @@ function k6CourseCode(S, M, extra) {
 /* K-6 order: by exam seat number once it is filled in; students without a seat number come after them, by roll number */
 const k6Cmp = (a, b) => { const x = String(a || '').trim(), y = String(b || '').trim(); return (x ? 0 : 1) - (y ? 0 : 1) || x.localeCompare(y, undefined, {numeric: true}); };
 const k6Order = (a, b) => k6Cmp(a.seat, b.seat) || k6Cmp(a.roll, b.roll) || a.name.localeCompare(b.name);
+/* the K-6 needs all three kinds of activity; a kind that is not allotted to the student counts 0, so the sheet is not final */
+const K6_PARTS = [['mp', 'Micro-project'], ['asg', 'Assignments'], ['crs', 'Online course']];
+const k6Missing = M => K6_PARTS.filter(([k]) => !M[k].length).map(([, label]) => label);
 /* one row per student of the batch, in K-6 order */
 function k6Rows(S, D, X, batch) {
   const studs = D.users.filter(u => u.role === 'student' && (!batch || (u.batch || '').trim() === batch));
   return studs.map(u => {
     const M = marksheetFor(u, D.as, D.subs), C = M.conv, x = X[u.uid] || {};
     const pending = M.items.filter(i => !i.graded).length;
-    return {u, M, roll: u.roll || '', enrol: x.enrol || u.enrol || '', seat: x.seat || '', name: x.name || u.name || '', mp: C.microproject, asg: C.assignment, crs: C.course, code: k6CourseCode(S, M, x), total: C.total, final: C.final, pending, hasCourse: M.crs.length > 0};
+    return {u, M, roll: u.roll || '', enrol: x.enrol || u.enrol || '', seat: x.seat || '', name: x.name || u.name || '', mp: C.microproject, asg: C.assignment, crs: C.course, code: k6CourseCode(S, M, x), total: C.total, final: C.final, pending, missing: k6Missing(M), hasCourse: M.crs.length > 0};
   }).sort(k6Order);
 }
 async function k6Load() {
@@ -56,13 +59,19 @@ async function k6View(main) {
   const render = () => {
     const fb = store.get('batchFilter', ''); const rows = k6Rows(S, D, X, fb);
     const pend = rows.reduce((n, r) => n + r.pending, 0), noCode = rows.filter(r => r.crs > 0 && !r.code).length, noEnrol = rows.filter(r => !r.enrol).length;
+    const gaps = K6_PARTS.map(([, label]) => [label, rows.filter(r => r.missing.includes(label)).length]).filter(([, n]) => n);
+    const none = rows.length && rows.every(r => r.missing.length === K6_PARTS.length);
+    const note = pend ? `PROVISIONAL: ${pend} evaluation${pend === 1 ? '' : 's'} pending` : none ? 'PROVISIONAL: nothing allotted' : gaps.length ? 'PROVISIONAL: not all allotted' : ''; // short: it must fit in the heading of the sheet
+    const verdict = !rows.length ? '' : none ? `<div class="verdict bad"><span>No activity is allotted to these students yet, so all marks are 0. Allot the micro-project, assignments and online course first. Until then the K-6 is marked <b>PROVISIONAL</b>.</span></div>`
+      : !note ? `<div class="verdict ok"><span>Micro-project, assignments and online course are allotted and evaluated for all ${rows.length} students. The K-6 is final.</span></div>`
+      : `<div class="verdict bad"><span>${pend ? `${pend} evaluation${pend === 1 ? ' is' : 's are'} still pending (allotted work not yet submitted or not yet marked). ` : ''}${gaps.length ? `Not allotted yet, so counted as 0: ${gaps.map(([label, n]) => `<b>${label}</b> (${n === rows.length ? 'all students' : n + ' student' + (n === 1 ? '' : 's')})`).join(', ')}. ` : ''}You can generate the K-6 now, but it is marked <b>PROVISIONAL</b>.</span></div>`;
     const n2 = v => esc(String(v));
     main.innerHTML = `<div class="wrap">
       <header class="vhead"><div class="eyebrow"><a href="#students">Students and marksheets</a><span>›</span><span>Format K-6</span></div>
         <h1>Format K-6: SLA marks</h1>
         <p class="lede hint">The MSBTE K-6 sheet for ${fb ? 'batch ' + esc(fb) : 'all students'}: micro-project (${SCHEME.microproject}), common assignments (${SCHEME.assignment}), any one course (${SCHEME.course}), total ${SCHEME_TOTAL} and SLA marks out of ${FINAL_OUT_OF}, taken from the marksheets. Generate it when all activities are evaluated.</p>
         <div class="row"><label class="f" style="flex-direction:row;align-items:center;gap:8px">Batch<select id="k6Batch"><option value="">All batches</option>${batches.map(b => `<option${b === fb ? ' selected' : ''}>${esc(b)}</option>`).join('')}</select></label></div>
-        ${rows.length ? (pend ? `<div class="verdict bad">${pend} evaluation${pend === 1 ? ' is' : 's are'} still pending for these students (allotted work not yet submitted or not yet marked). You can generate the K-6 now, but it is marked <b>PROVISIONAL</b> until every activity is evaluated.</div>` : `<div class="verdict ok">All activities of these ${rows.length} students are evaluated. The K-6 is final.</div>`) : ''}
+        ${verdict}
         ${noEnrol ? `<div class="verdict idle">${noEnrol} student${noEnrol === 1 ? ' has' : 's have'} no enrolment number yet. Type them below, or fill them from your K-6 Excel file.</div>` : ''}
         ${noCode ? `<div class="verdict idle">${noCode} student${noCode === 1 ? '' : 's'} completed a course but it is not matched to NIS-1, NIS-2 or NIS-3. Choose the course column below.</div>` : ''}
         <div class="row"><button class="btn primary" id="k6Print" ${rows.length ? '' : 'disabled'}>Print K-6</button><button class="btn" id="k6Pdf" ${rows.length ? '' : 'disabled'}>Download K-6 (PDF)</button><button class="btn" id="k6Xlsx" ${rows.length ? '' : 'disabled'}>Download K-6 (Excel)</button></div></header>
@@ -70,7 +79,7 @@ async function k6View(main) {
         ${rows.map(r => `<tr data-k6row="${esc(r.u.uid)}"><td class="mono">${esc(r.roll)}</td><td><input type="text" inputmode="numeric" data-k6="enrol" data-uid="${esc(r.u.uid)}" value="${esc(r.enrol)}" style="width:130px" aria-label="${esc('Enrolment number of ' + r.name)}"></td><td><input type="text" data-k6="seat" data-uid="${esc(r.u.uid)}" value="${esc(r.seat)}" style="width:100px" aria-label="${esc('Exam seat number of ' + r.name)}"></td>
           <td>${esc(r.name)}${r.name !== r.u.name ? `<br><span class="small muted">In the app: ${esc(r.u.name || '')}</span>` : ''}</td><td class="num">${n2(r.mp)}</td><td class="num">${n2(r.asg)}</td>
           <td class="small">${r.hasCourse ? `<b>${n2(r.crs)}</b> in <select data-k6="course" data-uid="${esc(r.u.uid)}" aria-label="${esc('Course column for ' + r.name)}"><option value="">Choose…</option>${S.courses.map(c => `<option value="${esc(c.code)}"${r.code === c.code ? ' selected' : ''}>${esc(k6CourseLabel(c))}</option>`).join('')}</select>` : '<span class="muted">No course allotted</span>'}</td>
-          <td class="num">${n2(r.total)}</td><td class="num"><b>${n2(r.final)}</b>${r.final < +S.minMarks ? ' <span class="chip bad">Below ' + esc(String(S.minMarks)) + '</span>' : ''}</td><td>${r.pending ? `<span class="chip bad">${r.pending} pending</span>` : '<span class="chip ok">Complete</span>'}</td></tr>`).join('')}</tbody></table></div>
+          <td class="num">${n2(r.total)}</td><td class="num"><b>${n2(r.final)}</b>${r.final < +S.minMarks ? ' <span class="chip bad">Below ' + esc(String(S.minMarks)) + '</span>' : ''}</td><td class="k6state">${r.missing.length === K6_PARTS.length ? '<span class="chip bad">Nothing allotted</span>' : (r.pending ? `<span class="chip bad">${r.pending} pending</span> ` : '') + r.missing.map(m => `<span class="chip bad">${m} not allotted</span>`).join(' ') || '<span class="chip ok">Complete</span>'}</td></tr>`).join('')}</tbody></table></div>
         <p class="small muted hint">Enrolment and seat numbers are saved as you type. Marks come from the marksheets; to change a mark, evaluate the activity again.</p>` : '<div class="empty">No students in this batch.</div>')}
       ${sec('Import', 'Fill enrolment and seat numbers from Excel', `<div class="card stack"><p class="small">Choose your K-6 Excel file (or any sheet with the columns Roll no, Enrolment No, Exam Seat No and Name of the student). Each row is matched to a registered student by name, or by roll number when the names are close. The official name from the file is used on the K-6.</p>
         <label class="f">Excel file (.xlsx)<input type="file" id="k6File" accept=".xlsx"></label><div id="k6ImpOut" class="small"></div></div>`)}
@@ -86,9 +95,9 @@ async function k6View(main) {
     </div>`;
     $('#k6Batch').onchange = e => { store.set('batchFilter', e.target.value); render(); };
     const now = () => k6Rows(S, D, X, fb); // with the numbers typed since the page was drawn
-    const gen = mode => k6PDF(mode, S, now(), fb, pend);
+    const gen = mode => k6PDF(mode, S, now(), fb, note);
     $('#k6Print').onclick = () => gen('print'); $('#k6Pdf').onclick = () => gen('download');
-    $('#k6Xlsx').onclick = async e => { const b = e.target; b.disabled = true; b.textContent = 'Preparing…'; try { await k6Excel(S, now(), fb, pend); } catch (er) { toast(errMsg(er)); } b.disabled = false; b.textContent = 'Download K-6 (Excel)'; };
+    $('#k6Xlsx').onclick = async e => { const b = e.target; b.disabled = true; b.textContent = 'Preparing…'; try { await k6Excel(S, now(), fb, note); } catch (er) { toast(errMsg(er)); } b.disabled = false; b.textContent = 'Download K-6 (Excel)'; };
     /* enrolment, seat and course column: save shortly after typing */
     const timers = {};
     $$('[data-k6]').forEach(i => i.addEventListener(i.tagName === 'SELECT' ? 'change' : 'input', () => {
@@ -141,7 +150,7 @@ async function k6Import(file, D, X, batch) {
 }
 
 /* ---------- PDF ---------- */
-async function k6PDF(mode, S, rows, batch, pend) {
+async function k6PDF(mode, S, rows, batch, note) {
   if (!rows.length) return toast('Nothing to include.');
   const J = window.jspdf?.jsPDF; if (!J || !J.API?.autoTable) return toast('The PDF library did not load. Check your internet connection and reload the page.');
   const w = mode === 'print' ? window.open('', '_blank') : null;
@@ -156,7 +165,7 @@ async function k6PDF(mode, S, rows, batch, pend) {
     T('Academic Year : ' + S.year, 12, 39, 10.5, true, 'left'); T('Semester : ' + S.semester, C, 39, 10.5, true); T('Exam : ' + S.exam, W - 12, 39, 10.5, true, 'right');
     T('Program : ' + S.program, 12, 45, 10.5, true, 'left'); T('Course : ' + S.course, W - 12, 45, 10.5, true, 'right');
     T('Minimum Marks : ' + S.minMarks, C - 30, 51, 10.5, true); T('Maximum Marks : ' + FINAL_OUT_OF, C + 30, 51, 10.5, true);
-    if (pend) { doc.setTextColor(180, 0, 0); T(`PROVISIONAL: ${pend} evaluation${pend === 1 ? '' : 's'} pending`, 12, 51, 9.5, true, 'left'); doc.setTextColor(20); }
+    if (note) { doc.setTextColor(180, 0, 0); T(note, 12, 51, 9.5, true, 'left'); doc.setTextColor(20); }
     if (batch) T('Batch : ' + batch, W - 12, 51, 9.5, false, 'right');
     const cc = S.courses.map(c => c.code);
     const head = [
@@ -175,7 +184,7 @@ async function k6PDF(mode, S, rows, batch, pend) {
     doc.line(40, y, 110, y); T('Name & Sign of Faculty', 75, y + 5, 10.5, true);
     doc.line(W - 70, y, W - 20, y); T('IMC', W - 45, y + 5, 10.5, true);
     const pages = doc.getNumberOfPages(); for (let p = 1; p <= pages; p++) { doc.setPage(p); doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(120); doc.text(PDFX(`Generated ${new Date().toLocaleString()} by ${ME.name || ME.email} · NIS-SLA`), 10, H - 5); doc.text(`Page ${p} of ${pages}`, W - 10, H - 5, {align: 'right'}); doc.setTextColor(20); }
-    const fname = ('NIS-K6' + (batch ? '-' + batch : '') + (pend ? '-provisional' : '')).replace(/[^\w.-]+/g, '-') + '.pdf';
+    const fname = ('NIS-K6' + (batch ? '-' + batch : '') + (note ? '-provisional' : '')).replace(/[^\w.-]+/g, '-') + '.pdf';
     if (mode === 'print') { doc.autoPrint(); const url = doc.output('bloburl'); if (w && !w.closed) w.location.href = url; else if (!window.open(url, '_blank')) { toast('Your browser blocked the print tab, so the PDF was downloaded instead. Open it and print.'); await saveFile(fname, doc.output('blob')); } }
     else await saveFile(fname, doc.output('blob'));
   } catch (e) { console.error(e); if (w && !w.closed) w.close(); toast(errMsg(e)); }
@@ -189,7 +198,7 @@ const loadExcelJS = () => exceljsP || (exceljsP = new Promise((res, rej) => {
   s.onload = () => res(window.ExcelJS); s.onerror = () => { exceljsP = null; rej(new Error('The Excel library did not load. Check your internet connection and try again.')); };
   document.head.appendChild(s);
 }));
-async function k6Excel(S, rows, batch, pend) {
+async function k6Excel(S, rows, batch, note) {
   const ExcelJS = await loadExcelJS(); const wb = new ExcelJS.Workbook(); wb.creator = 'NIS-SLA';
   const ws = wb.addWorksheet('K-6', {pageSetup: {paperSize: 9, orientation: 'landscape', horizontalCentered: true, fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '8:10', margins: {left: 0.3, right: 0.25, top: 0.5, bottom: 0.5, header: 0, footer: 0}}});
   [5.9, 13.5, 11, 35.4, 10.6, 13.3, 9.9, 8.4, 8.4, 9.4, 12, 12.7].forEach((w, i) => { ws.getColumn(i + 1).width = w; });
@@ -203,7 +212,7 @@ async function k6Excel(S, rows, batch, pend) {
   put('A5', 'Academic Year : ' + S.year, TNR(12), 'A5:D5', left); put('E5', 'Semester : ' + S.semester, TNR(12), 'E5:F5', left); put('J5', 'Exam : ' + S.exam, TNR(12), 'J5:L5', left);
   put('A6', 'Program : ' + S.program, TNR(12), 'A6:D6', left); put('J6', 'Course : ' + S.course, TNR(12), 'J6:L6', left);
   put('D7', 'Minimum Marks : ' + S.minMarks, TNR(12)); put('F7', 'Maximum Marks : ' + FINAL_OUT_OF, TNR(12), 'F7:K7');
-  if (pend) put('A7', `PROVISIONAL: ${pend} evaluation${pend === 1 ? '' : 's'} pending`, TNR(10, true, {color: {argb: 'FFC00000'}}), 'A7:C7', left);
+  if (note) put('A7', note, TNR(10, true, {color: {argb: 'FFC00000'}}), 'A7:C7', left);
   [[1, 29.25], [2, 29.25], [3, 29.25], [4, 29.25], [5, 27], [6, 25.5], [7, 24.75], [8, 20.25], [9, 28.5], [10, 31.5]].forEach(([r, h]) => { ws.getRow(r).height = h; });
   const hf = TNR(11);
   put('A8', 'Roll no', hf, 'A8:A10'); put('B8', 'Enrolment No', hf, 'B8:B10'); put('C8', 'Exam Seat No', hf, 'C8:C10'); put('D8', 'Name of the student', hf, 'D8:D10');
@@ -223,6 +232,6 @@ async function k6Excel(S, rows, batch, pend) {
   put('C' + fr, 'Name & Sign of Faculty', TNR(12), `C${fr}:F${fr}`); put('K' + fr, 'IMC', TNR(12));
   ws.views = [{state: 'frozen', ySplit: 10}];
   const buf = await wb.xlsx.writeBuffer();
-  const fname = ('NIS-K6' + (batch ? '-' + batch : '') + (pend ? '-provisional' : '')).replace(/[^\w.-]+/g, '-') + '.xlsx';
+  const fname = ('NIS-K6' + (batch ? '-' + batch : '') + (note ? '-provisional' : '')).replace(/[^\w.-]+/g, '-') + '.xlsx';
   await saveFile(fname, new Blob([buf], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
 }
