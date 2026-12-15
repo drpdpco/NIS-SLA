@@ -202,7 +202,10 @@ const Fire = {
   async createAssignment(a) { const r = await this.fs.collection('assignments').add(a); return r.id; },
   async deleteAssignment(id) {
     const ad = await this.fs.collection('assignments').doc(id).get(); const atts = ad.exists ? (ad.data().attachments || []) : [];
-    const subs = await this.listSubmissions({assignmentId: id}); const b = this.fs.batch(); subs.forEach(s => b.delete(this.fs.collection('submissions').doc(s.id))); b.delete(this.fs.collection('assignments').doc(id)); await b.commit();
+    const subs = await this.listSubmissions({assignmentId: id});
+    for (let i = 0; i < subs.length; i += 400) { const b = this.fs.batch(); subs.slice(i, i + 400).forEach(s => b.delete(this.fs.collection('submissions').doc(s.id))); await b.commit(); }
+    await this.fs.collection('assignments').doc(id).delete();
+    if ((await this.fs.collection('assignments').doc(id).get({source: 'server'})).exists) throw {message: 'The database did not delete this activity. Try again.'};
     if (atts.length) await this.deleteFiles(atts.map(f => f.id)).catch(() => {});
   },
   updateAssignment(id, patch) { return this.fs.collection('assignments').doc(id).update(patch); },
@@ -290,8 +293,9 @@ function failed(main, e) { main.innerHTML = `<div class="wrap"><div class="verdi
 /* two-step delete: first click asks, second click (within 5 s) runs */
 function twoStep(btn, ask, run) {
   btn.addEventListener('click', async () => {
-    if (btn.dataset.confirm !== '1') { const was = btn.textContent; btn.dataset.confirm = '1'; btn.dataset.was = was; btn.textContent = ask; btn.classList.add('danger'); setTimeout(() => { if (btn.isConnected && btn.dataset.confirm === '1') { btn.dataset.confirm = ''; btn.textContent = btn.dataset.was; btn.classList.remove('danger'); } }, 5000); return; }
-    btn.dataset.confirm = ''; btn.disabled = true; try { await run(); } catch (e) { toast(errMsg(e)); btn.disabled = false; btn.textContent = btn.dataset.was; btn.classList.remove('danger'); }
+    if (btn.dataset.confirm !== '1') { const was = btn.textContent; btn.style.width = btn.getBoundingClientRect().width + 'px'; btn.style.whiteSpace = 'normal'; btn.dataset.confirm = '1'; btn.dataset.was = was; btn.textContent = ask; btn.classList.add('danger'); setTimeout(() => { if (btn.isConnected && btn.dataset.confirm === '1') { btn.dataset.confirm = ''; btn.textContent = btn.dataset.was; btn.classList.remove('danger'); btn.style.width = btn.style.whiteSpace = ''; } }, 8000); return; }
+    btn.dataset.confirm = ''; btn.disabled = true; const at = btn.closest('.actrow, .row') || btn.parentNode; at.nextElementSibling?.classList.contains('steperr') && at.nextElementSibling.remove();
+    try { await run(); } catch (e) { const m = 'Not done: ' + errMsg(e) + (e?.code && !ERR[e.code] ? ' (' + e.code + ')' : ''); console.error(e); toast(m); if (at.isConnected) at.insertAdjacentHTML('afterend', `<div class="verdict bad small steperr" role="alert"><span>${esc(m)}</span></div>`); btn.disabled = false; btn.textContent = btn.dataset.was; btn.classList.remove('danger'); btn.style.width = btn.style.whiteSpace = ''; }
   });
 }
 /* ---------- activity files and links uploaded by teachers ---------- */
@@ -508,7 +512,7 @@ async function teacherHome(main) {
   $('#mineOnly').onchange = e => { store.set('mineOnly', e.target.checked); route(); };
   $$('[data-pick]').forEach(b => b.addEventListener('click', () => { pickStudent = b.dataset.pick; }));
   $$('[data-dates]').forEach(b => b.onclick = () => editDates(b.closest('tr'), as.find(a => a.id === b.dataset.dates)));
-  $$('[data-del]').forEach(b => twoStep(b, 'Confirm: delete activity and all its submissions', async () => { await API.deleteAssignment(b.dataset.del); toast('Activity and its submissions deleted.'); route(); }));
+  $$('[data-del]').forEach(b => twoStep(b, 'Click again to delete', async () => { await API.deleteAssignment(b.dataset.del); toast('Activity and its submissions deleted.'); route(); }));
   $$('[data-delsub]').forEach(b => twoStep(b, 'Confirm delete', async () => { await API.deleteSubmission(b.dataset.delsub); toast('Submission deleted. It can be submitted again.'); route(); }));
 }
 
