@@ -874,7 +874,17 @@ async function taskPanel(main, taskId) {
 /* ---------- router ---------- */
 let currentCtx = 'Course overview';
 VIEWS.library = VIEWS.home;
+/* The dashboards load the activities once. Load them again when the user comes back to the tab, and every minute
+   while it is open, so an activity deleted or allotted in another login shows up here too. Not while the user is in the
+   middle of something (a box in focus, or a button waiting for its second click). */
+let lastRoute = 0;
+const busy = () => { const e = document.activeElement; return (e && e.matches('input:not([type=checkbox]),textarea,select')) || !!$('[data-confirm="1"]') ; };
+function freshen(minAge) { if (!ME || ME.incomplete || document.hidden || $('#view').dataset.view !== 'home' || Date.now() - lastRoute < minAge || busy()) return; route(); }
+document.addEventListener('visibilitychange', () => freshen(10000));
+window.addEventListener('focus', () => freshen(10000));
+setInterval(() => freshen(55000), 60000);
 async function route() {
+  lastRoute = Date.now();
   if (!ME || ME.incomplete) return;
   const id = (location.hash || '#home').slice(1); const main = $('#view');
   const sameView = main.dataset.view === id, sy = window.scrollY; main.dataset.view = id;
